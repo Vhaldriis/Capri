@@ -55,11 +55,15 @@ jobs:
 
       - name: Upload build summary
         if: always()
+        env:
+          BRANCH: ${{ github.ref }}
+          COMMIT: ${{ github.sha }}
+          STATUS: ${{ job.status }}
         run: |
           $summary = @"
 # Capri CI Build Summary
-**Branch:** ${{ github.ref }}
-**Commit:** ${{ github.sha }}
-**Result:** ${{ job.status }}
-"@
+**Branch:** $env:BRANCH
+**Commit:** $env:COMMIT
+**Result:** $env:STATUS
+"
           $summary | Out-File -FilePath build-summary.txt -Encoding utf8
