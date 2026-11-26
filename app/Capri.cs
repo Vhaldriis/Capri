@@ -3298,7 +3298,7 @@ namespace CapriDesktop
         {
             communication.StopChat();
             mainframe.VoiceNote(problem, true);
-            bool broke = Broke(problem);
+            bool broke = CommunicationController.Broke(problem);
             if (broke && !FreeChatOn)
             {
                 communication.heard = "(voice)";
@@ -3652,7 +3652,7 @@ namespace CapriDesktop
                 {
                     if (!IsDisposed) BeginInvoke((Action)delegate
                     {
-                        if (stuck && ticket == communication.asking && switches < 2 && SwitchModel(remote)) { Hear(text, shown, prompt, switches + 1); return; }
+                        if (stuck && ticket == communication.asking && switches < 2 && communication.SwitchModel(remote)) { Hear(text, shown, prompt, switches + 1); return; }
                         if (problem != null && ticket == communication.asking) mainframe.ShowProblem(Brain.Brief(problem) ?? (problem.Length > 60 ? problem.Substring(0, 57) + "..." : problem));
                         Answer(ticket, said, state, quiet);
                         if (said == Brain.Offline) FindBrain();
@@ -3660,19 +3660,6 @@ namespace CapriDesktop
                 }
                 catch (InvalidOperationException) { }
             });
-        }
-
-        internal bool SwitchModel(Cloud remote)
-        {
-            if (remote == null || remote.Kind != "nvidia" || brain.Remote != remote) return false;
-            string old = remote.Model;
-            stalled.Add(old);
-            string next = Brain.Next(old, cloudModels, stalled);
-            if (next == null) return false;
-            ChooseModel(next, false);
-            mainframe.ShowCloud(brain.Remote, cloudModels);
-            mainframe.ShowProblem(old.Substring(old.IndexOf('/') + 1) + " wasn't answering, so she switched to " + next.Substring(next.IndexOf('/') + 1) + ".");
-            return true;
         }
 
         internal void Answer(int ticket, string said, TalkState state, bool quiet = false)
@@ -3703,7 +3690,7 @@ namespace CapriDesktop
             {
                 string problem;
                 Stopwatch took = Stopwatch.StartNew();
-                byte[] wav = Voiced(speak, free, words, out problem);
+                byte[] wav = communication.Voiced(speak, free, words, out problem);
                 if (!testing && (problem != null || (speak == free && took.ElapsedMilliseconds > 5000))) Brain.Log(speak == free ? "free voice" : "ElevenLabs voice", took.ElapsedMilliseconds, problem ?? "slow, " + (wav == null ? 0 : Voice.Seconds(wav)).ToString("0.0") + " s of speech");
                 Post(delegate
                 {
@@ -3715,30 +3702,6 @@ namespace CapriDesktop
                 });
             });
         }
-
-        internal byte[] Voiced(Func<string, byte[]> speak, Func<string, byte[]> free, string words, out string problem)
-        {
-            problem = null;
-            try { return speak(words); }
-            catch (VoiceException error)
-            {
-                problem = error.Message;
-                if (speak == free || !Broke(error.Message)) return null;
-                voiceBroke = true;
-                if (free == null && FreeChatOn && !testing) { Post(delegate { communication.GetFreeVoice(); }); problem = "Out of ElevenLabs credits, so she's getting her free voice."; return null; }
-                if (free == null) { problem = "Out of ElevenLabs credits. Pick FREE VOICE in Capri Mainframe and get her free voice."; return null; }
-                try
-                {
-                    byte[] wav = free(words);
-                    problem = "Out of ElevenLabs credits, so she's using her free voice.";
-                    return wav;
-                }
-                catch (Exception other) { problem = Voice.Short("Free voice glitched: " + other.Message); return null; }
-            }
-            catch (Exception error) { problem = Voice.Short("Voice glitched: " + error.Message); return null; }
-        }
-
-        internal static bool Broke(string problem) { return System.Text.RegularExpressions.Regex.IsMatch(problem ?? "", "quota_exceeded|run out of credits|out of ElevenLabs credits", System.Text.RegularExpressions.RegexOptions.IgnoreCase); }
 
         internal void Begin(int ticket, string said, TalkState state, byte[] wav)
         {
@@ -8750,10 +8713,10 @@ namespace CapriDesktop
                             Func<string, byte[]> freeVoice = delegate(string words) { freeHeard = words; return tone; };
                             string voiceProblem;
                             voiceBroke = false;
-                            byte[] freeWav = Voiced(broke, freeVoice, "Hi there.", out voiceProblem);
+                            byte[] freeWav = communication.Voiced(broke, freeVoice, "Hi there.", out voiceProblem);
                             if (freeWav != tone || freeHeard != "Hi there." || !voiceBroke || voiceProblem != "Out of ElevenLabs credits, so she's using her free voice.") throw new Exception("Out of credits did not switch to her free voice: " + voiceProblem);
                             voiceBroke = false;
-                            byte[] rejected = Voiced(delegate(string words) { throw new VoiceException("ElevenLabs rejected the key. Press Forget, paste a new one."); }, freeVoice, "Hi.", out voiceProblem);
+                            byte[] rejected = communication.Voiced(delegate(string words) { throw new VoiceException("ElevenLabs rejected the key. Press Forget, paste a new one."); }, freeVoice, "Hi.", out voiceProblem);
                             if (rejected != null || voiceBroke || voiceProblem != "ElevenLabs rejected the key. Press Forget, paste a new one.") throw new Exception("A rejected key switched to the free voice.");
                             bool paidAgain = false;
                             Speak = delegate(string words) { paidAgain = true; return tone; };

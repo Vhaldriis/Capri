@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Diagnostics;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -25,6 +26,12 @@ namespace CapriDesktop
         internal double replyStart;
         internal double replyDone = -1;
         internal int asking;
+        internal double thinkingSince;
+        internal bool slowWarned;
+        internal string speech;
+        internal int[] mouths;
+        internal double pace;
+        [ThreadStatic] internal static List<string> ranHere;
 
         internal void ToggleChat()
         {
@@ -123,6 +130,43 @@ namespace CapriDesktop
             }
             owner.mainframe.VoiceNote(owner.preferences.WakeWord ? "Слушаю «Капри» включено." : "Слушаю «Капри» выключено.", false);
         }
+
+        internal bool SwitchModel(Cloud remote)
+        {
+            if (remote == null || remote.Kind != "nvidia" || owner.brain.Remote != remote) return false;
+            string old = remote.Model;
+            owner.stalled.Add(old);
+            string next = Brain.Next(old, owner.cloudModels, owner.stalled);
+            if (next == null) return false;
+            owner.ChooseModel(next, false);
+            owner.mainframe.ShowCloud(owner.brain.Remote, owner.cloudModels);
+            owner.mainframe.ShowProblem(old.Substring(old.IndexOf('/') + 1) + " wasn't answering, so she switched to " + next.Substring(old.IndexOf('/') + 1) + ".");
+            return true;
+        }
+
+        internal byte[] Voiced(Func<string, byte[]> speak, Func<string, byte[]> free, string words, out string problem)
+        {
+            problem = null;
+            try { return speak(words); }
+            catch (VoiceException error)
+            {
+                problem = error.Message;
+                if (speak == free || !Broke(error.Message)) return null;
+                owner.voiceBroke = true;
+                if (free == null && Companion.FreeChatOn && !owner.testing) { owner.Post(delegate { owner.communication.GetFreeVoice(); }); problem = "Out of ElevenLabs credits, so she's getting her free voice."; return null; }
+                if (free == null) { problem = "Out of ElevenLabs credits. Pick FREE VOICE in Capri Mainframe and get her free voice."; return null; }
+                try
+                {
+                    byte[] wav = free(words);
+                    problem = "Out of ElevenLabs credits, so she's using her free voice.";
+                    return wav;
+                }
+                catch (Exception other) { problem = Voice.Short("Free voice glitched: " + other.Message); return null; }
+            }
+            catch (Exception error) { problem = Voice.Short("Voice glitched: " + error.Message); return null; }
+        }
+
+        internal static bool Broke(string problem) { return System.Text.RegularExpressions.Regex.IsMatch(problem ?? "", "quota_exceeded|run out of credits|out of ElevenLabs credits", System.Text.RegularExpressions.RegexOptions.IgnoreCase); }
 
         internal void GetFreeVoice()
         {
@@ -466,6 +510,201 @@ namespace CapriDesktop
             if (string.IsNullOrEmpty(text)) { Missed("I couldn't make out any words. Try again closer to the mic.", false); return; }
             owner.mainframe.VoiceNote("Голосовой чат включён. Говори, я наберу текстом.", false);
             owner.Hear(text, text, "> you: ");
+        }
+
+        internal void Say(string text)
+        {
+            owner.speech = string.IsNullOrEmpty(text) ? null : text;
+            owner.speechStart = owner.clock.Elapsed.TotalSeconds;
+            owner.mouths = null;
+            if (owner.speech != null) owner.EndWalk();
+            if (owner.speech != null && (owner.clip == owner.sleep || owner.clip == owner.wake || owner.clip == owner.glitch || owner.clip == owner.grin || owner.clip == owner.dance || owner.clip == owner.perchDance)) owner.Play(owner.idle);
+            owner.UpdateAnimation();
+        }
+
+        internal void PlayReply(string said, byte[] wav)
+        {
+            double seconds = wav == null ? 0 : Voice.Seconds(wav);
+            owner.voiceUntil = seconds < 0.2 ? 0 : owner.clock.Elapsed.TotalSeconds + seconds + 0.6;
+            CheckEars(owner.clock.Elapsed.TotalSeconds);
+            if (seconds < 0.2) return;
+            Say(said);
+            owner.mouths = Voice.Mouths(wav, Companion.MouthRate);
+            if (!owner.testing) owner.voice.Play(wav);
+        }
+
+        internal void CloseTalk()
+        {
+            owner.voice.Stop();
+            Sfx.Untype();
+            owner.voiceUntil = 0;
+            talkState = TalkState.Off;
+            CheckEars(owner.clock.Elapsed.TotalSeconds);
+            thinkingSince = double.NaN;
+            slowWarned = false;
+            reply = null;
+            replyDone = -1;
+            owner.box.Opened = -1;
+            owner.box.Leaving = -1;
+            if (owner.box.Visible) owner.box.Hide();
+            owner.speech = null;
+        }
+
+        internal void UpdateTalk(double now)
+        {
+            if (talkState == TalkState.Off) { if (owner.box.Visible) owner.box.Hide(); return; }
+            int revealed = reply == null ? 0 : (int)((now - replyStart) * pace);
+            if (reply != null && revealed >= reply.Length && replyDone < 0)
+            {
+                replyDone = now;
+                if (talkState == TalkState.Talking) talkState = TalkState.Online;
+            }
+            if (replyDone >= 0 && owner.box.Leaving < 0 && !owner.typer.Visible && !(local && !owner.earsReady && asking == owner.earsNotice) && now > owner.voiceUntil && now > replyDone + owner.BubbleHold(reply.Length)) owner.box.Leaving = now;
+            if (owner.box.Leaving >= 0 && now - owner.box.Leaving > 0.25) { CloseTalk(); return; }
+            if (!owner.box.Visible && owner.box.Opened < 0) owner.box.Opened = now;
+            owner.box.State = talkState;
+            owner.box.Heard = heard;
+            owner.box.Reply = talkState == TalkState.Thinking ? (owner.working ?? (slowWarned ? (owner.brain.Remote != null ? "Still thinking. Waiting for " + owner.brain.Remote.Company + "." : Companion.SlowLocal) : null)) : reply;
+            owner.box.Revealed = revealed;
+            float s = TalkScale();
+            Point head = Head();
+            Point feet = Feet();
+            Rectangle area = Screen.FromPoint(head).WorkingArea;
+            owner.box.Update(now, s, head, new Point(feet.X, feet.Y + (int)(44 * s)), area);
+            if (owner.typer.Visible) owner.typer.Follow(owner.box.PanelOnScreen, area);
+        }
+
+        internal void Begin(int ticket, string said, TalkState state, byte[] wav)
+        {
+            if (ticket != asking || owner.IsDisposed) return;
+            if (slowWarned && owner.brain.Remote != null && state != TalkState.Dormant) owner.mainframe.ShowCloud(owner.brain.Remote, owner.cloudModels);
+            reply = said;
+            replyStart = owner.clock.Elapsed.TotalSeconds;
+            replyDone = -1;
+            talkState = state;
+            thinkingSince = double.NaN;
+            slowWarned = false;
+            owner.box.Leaving = -1;
+            double seconds = wav == null ? 0 : Voice.Seconds(wav);
+            pace = seconds < 0.2 ? Companion.LettersPerSecond : Math.Max(8, said.Length / seconds);
+            Say(said);
+            PlayReply(said, wav);
+            if (seconds < 0.2 && state != TalkState.Dormant && owner.TypingSound) Sfx.Type(said, pace, ticket);
+            else Sfx.Untype();
+        }
+
+        internal void Answer(int ticket, string said, TalkState state, bool quiet = false)
+        {
+            if (ticket != asking || owner.IsDisposed) return;
+            owner.voice.Stop();
+            owner.voiceUntil = 0;
+            Func<string, byte[]> free = owner.preferences.Quiet && !Companion.FreeChatOn ? null : owner.FreeSpeak ?? (!owner.testing && owner.kokoro.Installed ? new Func<string, byte[]>(owner.kokoro.Speak) : null);
+            Func<string, byte[]> speak = owner.preferences.Quiet || local || quiet || owner.voiceBroke ? null : owner.Speak;
+            if (speak == null && !local && !quiet && !owner.voiceBroke && !owner.testing && owner.voice.Ready && !owner.preferences.Quiet) speak = owner.voice.Speak;
+            if (speak == null && (owner.voice.Key == null || local || quiet || owner.voiceBroke || owner.preferences.Quiet)) speak = free;
+            if (owner.preferences.Silent) speak = null;
+            string words = Voice.Spoken((said ?? "").Replace(Computer.Dots, "the password"));
+            if (speak == null || words.Length == 0 || state == TalkState.Dormant) { Begin(ticket, said, state, null); return; }
+            reply = null;
+            replyDone = -1;
+            Say(said);
+            talkState = TalkState.Thinking;
+            owner.box.Leaving = -1;
+            owner.UpdateAnimation();
+            int wait = speak == free ? Math.Max(owner.VoiceWait, owner.FreeWait) : owner.VoiceWait;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                Thread.Sleep(wait);
+                owner.Post(delegate { if (ticket == asking && reply == null && talkState == TalkState.Thinking) Begin(ticket, said, state, null); });
+            });
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string problem;
+                Stopwatch took = System.Diagnostics.Stopwatch.StartNew();
+                byte[] wav = Voiced(speak, free, words, out problem);
+                if (!owner.testing && (problem != null || (speak == free && took.ElapsedMilliseconds > 5000))) Brain.Log(speak == free ? "free voice" : "ElevenLabs voice", took.ElapsedMilliseconds, problem ?? "slow, " + (wav == null ? 0 : Voice.Seconds(wav)).ToString("0.0") + " s of speech");
+                owner.Post(delegate
+                {
+                    owner.voiceBroke = problem != null;
+                    if (ticket != asking || owner.IsDisposed) return;
+                    if (problem != null) owner.mainframe.VoiceNote(problem, wav == null);
+                    if (reply == null && talkState == TalkState.Thinking) Begin(ticket, said, state, wav);
+                    else if (talkState != TalkState.Off && owner.box.Leaving < 0 && reply == said && (speak == free || !owner.preferences.Quiet)) PlayReply(said, wav);
+                });
+            });
+        }
+
+        internal void Hear(string text) { Hear(text, text, "> you: "); }
+
+        internal void Hear(string text, string shown, string prompt, int switches = 0)
+        {
+            text = (text ?? "").Trim();
+            if (text.Length == 0) return;
+            if (text.Length > 240) text = text.Substring(0, 240);
+            if (local) { talkState = TalkState.Thinking; CheckEars(owner.clock.Elapsed.TotalSeconds); }
+            if (owner.hidden) owner.SetHidden(false);
+            owner.brain.Cancel();
+            owner.voice.Stop();
+            int ticket = ++asking;
+            heard = shown;
+            owner.box.Prompt = prompt;
+            string blocked = Safety.Stops(text);
+            if (blocked != null) { Answer(ticket, blocked, TalkState.Talking); return; }
+            bool askPlease;
+            text = Hands.Manners(text, out askPlease);
+            if (askPlease) { Answer(ticket, Hands.SayPlease, TalkState.Talking); return; }
+            Func<string, string> think = owner.Think;
+            string quick;
+            ToolArguments quickArgs;
+            // Volume, mute and music work before she has a brain.
+            if (think == null && owner.brain.Model == null && Hands.Heard(text, out quick, out quickArgs) && quick == "media") think = delegate { return owner.DoTool(quick, quickArgs); };
+            if (think == null)
+            {
+                if (owner.brain.Model == null) { Answer(ticket, Brain.Offline, TalkState.Dormant); owner.FindBrain(); owner.mainframe.Restore(); return; }
+                think = owner.brain.Ask;
+            }
+            reply = null;
+            replyDone = -1;
+            Say(null);
+            talkState = TalkState.Thinking;
+            thinkingSince = owner.clock.Elapsed.TotalSeconds;
+            slowWarned = false;
+            owner.box.Leaving = -1;
+            owner.UpdateAnimation();
+            bool quiet = local;
+            Cloud remote = owner.brain.Remote;
+            if (!owner.testing && (owner.voice.Key == null || quiet || owner.voiceBroke) && owner.kokoro.Installed && !owner.preferences.Quiet && !owner.preferences.Silent) ThreadPool.QueueUserWorkItem(delegate { try { owner.kokoro.Warm(); } catch (Exception) { } });
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string said;
+                if (ticket != asking) return;
+                TalkState state = TalkState.Talking;
+                string problem = null;
+                bool stuck = false;
+                ranHere = new System.Collections.Generic.List<string>();
+                try
+                {
+                    string thought = think(text);
+                    said = Safety.Filter(thought);
+                    if (said != thought && ranHere.Count > 0) said = Companion.Did(ranHere);
+                    said = Computer.Mask(said);
+                }
+                catch (BrainException error) { said = error.Message == Brain.Offline ? Brain.Offline : error.Told ? error.Message : "My brain couldn't answer. The error is under BRAIN in Capri Mainframe."; problem = error.Message; state = TalkState.Dormant; stuck = Brain.Stalled(error); }
+                catch (Exception error) { said = Brain.Explain(error, remote) ?? "That reply was cancelled. Try again."; problem = said; state = TalkState.Dormant; stuck = Brain.Stalled(error); }
+                ranHere = null;
+                if (string.IsNullOrWhiteSpace(said)) { said = "My brain sent an empty reply. Try again."; problem = said; state = TalkState.Dormant; }
+                try
+                {
+                    if (!owner.IsDisposed) owner.BeginInvoke((Action)delegate
+                    {
+                        if (stuck && ticket == asking && switches < 2 && SwitchModel(remote)) { Hear(text, shown, prompt, switches + 1); return; }
+                        if (problem != null && ticket == asking) owner.mainframe.ShowProblem(Brain.Brief(problem) ?? (problem.Length > 60 ? problem.Substring(0, 57) + "..." : problem));
+                        Answer(ticket, said, state, quiet);
+                        if (said == Brain.Offline) owner.FindBrain();
+                    });
+                }
+                catch (InvalidOperationException) { }
+            });
         }
     }
 }
