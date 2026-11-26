@@ -1,0 +1,17 @@
+# Build output
+bin/
+obj/
+out/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Local data
+*.log
+node_modules/
+.wrangler/
+.dev.vars
