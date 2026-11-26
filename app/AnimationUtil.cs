@@ -10,6 +10,12 @@ namespace CapriDesktop
 {
     internal static class AnimationUtil
     {
+        /// <summary>
+        /// Returns the mouth cell index for a given letter and animation step.
+        /// </summary>
+        /// <param name="letter">The letter to animate.</param>
+        /// <param name="step">The animation step (0-based).</param>
+        /// <returns>The mouth cell index (0 = closed, 1 = small, 2 = medium, 3 = open, 4 = wide).</returns>
         internal static int MouthFor(char letter, int step)
         {
             char lower = char.ToLowerInvariant(letter);
@@ -19,7 +25,7 @@ namespace CapriDesktop
             return step % 2 == 1 ? 1 : 2;
         }
 
-        private static GraphicsPath[] noteShapes;
+        private static GraphicsPath[]? noteShapes;
         private static readonly ImageAttributes NodEdges = Mirrored();
 
         private static ImageAttributes Mirrored()
@@ -29,6 +35,10 @@ namespace CapriDesktop
             return edges;
         }
 
+        /// <summary>
+        /// Builds the graphics paths for music note shapes (eighth, quarter, sixteenth notes).
+        /// </summary>
+        /// <returns>An array of GraphicsPath objects, one per note shape, cached after first creation.</returns>
         internal static GraphicsPath[] NoteShapes()
         {
             if (noteShapes != null) return noteShapes;
@@ -56,6 +66,17 @@ namespace CapriDesktop
             return made;
         }
 
+        /// <summary>
+        /// Draws a nodding animation frame for the character's head using affine transformation.
+        /// </summary>
+        /// <param name="graphics">The graphics context to draw on.</param>
+        /// <param name="strip">The animation strip bitmap.</param>
+        /// <param name="cell">The current animation cell index.</param>
+        /// <param name="width">The width of a single cell in the strip.</param>
+        /// <param name="wide">The scaled width of the character.</param>
+        /// <param name="tall">The scaled height of the character.</param>
+        /// <param name="nod">The nod intensity (0 = no nod, 1 = full nod).</param>
+        /// <param name="sitting">Whether the character is sitting (affects head position).</param>
         internal static void Nod(Graphics graphics, Bitmap strip, int cell, int width, float wide, float tall, float nod, bool sitting)
         {
             int high = strip.Height;
@@ -76,6 +97,16 @@ namespace CapriDesktop
             piece(0, head + 1);
         }
 
+        /// <summary>
+        /// Calculates a walk target position within a given range.
+        /// </summary>
+        /// <param name="at">Current X position.</param>
+        /// <param name="from">Minimum allowed X position.</param>
+        /// <param name="to">Maximum allowed X position.</param>
+        /// <param name="size">Character size for scale (determines shortest/longest step).</param>
+        /// <param name="side">Direction bias (0 = right, 1 = left).</param>
+        /// <param name="length">Step length fraction (0 = shortest, 1 = longest).</param>
+        /// <returns>The target X position, or <paramref name="at"/> if no valid target exists.</returns>
         internal static int WalkTarget(int at, int from, int to, int size, double side, double length)
         {
             int shortest = size / 2;
