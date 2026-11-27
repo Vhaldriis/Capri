@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Windows.Forms;
 using System.Windows.Automation;
 
 namespace CapriDesktop
@@ -107,6 +108,10 @@ namespace CapriDesktop
         // Blackwall mode in Settings (Bypass all permissions before 0.7.4): they've said yes to every step ahead of time, so she never stops to check, even to buy or delete,
         // and nothing here refuses a step: passwords, card numbers and any key are up to their brain's provider.
         internal static bool Bypass;
+        // Shown once: screenshots of the user's screen may be sent to cloud AI providers when she uses computer tools.
+        internal static bool ScreenshotCloudWarned;
+        // Callback the Companion sets so Computer can show tray notifications (static class, no owner reference).
+        internal static Action<string, ToolTipIcon> Notify;
         private const int MostTargets = 70;
 
         internal const string Prompt =
@@ -504,6 +509,11 @@ namespace CapriDesktop
         // A screenshot of that part of the screen, or of her monitor, sized for Claude. Null when Windows won't share it, like on the lock screen.
         internal static Picture Snap(Rectangle? part)
         {
+            if (!ScreenshotCloudWarned && Notify != null)
+            {
+                ScreenshotCloudWarned = true;
+                Notify("Capri может отправлять снимки вашего экрана в облачный ИИ, когда выполняет задания через инструменты компьютера. / Capri may send screenshots of your screen to cloud AI when using computer tools.", ToolTipIcon.Warning);
+            }
             Rectangle area = part ?? Display();
             Bitmap shot;
             try { shot = Grab(area); }

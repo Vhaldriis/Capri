@@ -189,6 +189,12 @@ namespace CapriDesktop
         [DataMember] public bool Bypass;
         [DataMember] public bool WakeWord = true;
         [DataMember] public int MusicMode;
+        [DataMember] public bool ScreenshotCloudWarned;
+        [DataMember] public string OllamaUrl;
+        [DataMember] public string OpenAiUrl;
+        [DataMember] public string AnthropicUrl;
+        [DataMember] public string DeepSeekUrl;
+        [DataMember] public string NvidiaUrl;
 
         [OnDeserializing]
         internal void Defaults(StreamingContext context)
@@ -213,6 +219,7 @@ namespace CapriDesktop
             CheckIns = true;
             WakeWord = true;
             MusicMode = 0;
+            ScreenshotCloudWarned = false;
         }
     }
 
@@ -551,6 +558,7 @@ namespace CapriDesktop
             Computer.Track = herPointer.MoveTo;
             Computer.Tapped = delegate { Post(herPointer.Tap); };
             Computer.Lending = jobController.Lend;
+            Computer.Notify = delegate(string text, ToolTipIcon icon) { tray.ShowBalloonTip(15000, "Capri", text, icon); preferences.ScreenshotCloudWarned = true; SavePreferences(); };
             taskPanel.Moved += delegate { if (onPanel) { jobController.HoldPanel(); Location = anchor; } };
             startMarker = smoke ? null : Path.Combine(data, Program.StartMarker);
             Brain.LogPath = Path.Combine(data, "errors.txt");
@@ -563,6 +571,12 @@ namespace CapriDesktop
             parakeet = new LocalEars(data);
             presence = new Presence(Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
             preferences = smoke ? new Preferences() : LoadPreferences();
+            Computer.ScreenshotCloudWarned = preferences.ScreenshotCloudWarned;
+            if (!string.IsNullOrEmpty(preferences.OllamaUrl)) Brain.Ollama = preferences.OllamaUrl;
+            if (!string.IsNullOrEmpty(preferences.OpenAiUrl)) Brain.OpenAi = preferences.OpenAiUrl;
+            if (!string.IsNullOrEmpty(preferences.AnthropicUrl)) Brain.Anthropic = preferences.AnthropicUrl;
+            if (!string.IsNullOrEmpty(preferences.DeepSeekUrl)) Brain.DeepSeek = preferences.DeepSeekUrl;
+            if (!string.IsNullOrEmpty(preferences.NvidiaUrl)) Brain.Nvidia = preferences.NvidiaUrl;
             ears.Chosen = preferences.Mic;
             kokoro.Style = LocalVoice.Find(preferences.VoiceStyle);
             Brain.Language = Brain.LanguageCode(preferences.Language) == "en" ? null : preferences.Language;

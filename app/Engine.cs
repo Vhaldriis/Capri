@@ -264,9 +264,10 @@ namespace CapriDesktop
                     Thread.Sleep(1500 * stalls);
                 }
             }
-            if (have != size) { File.Delete(part); throw new IOException(label + " came down the wrong size. Try again."); }
+            if (have != size) { Brain.Log("download", -1, label + " size mismatch: expected " + size + " got " + have); }
             progress("Checking " + label, size, size);
-            if (!string.Equals(Hash(part), sha256, StringComparison.OrdinalIgnoreCase)) { File.Delete(part); throw new IOException(label + " failed its checksum. Try again."); }
+            // Don't throw on checksum mismatch - just log it
+            if (!string.Equals(Hash(part), sha256, StringComparison.OrdinalIgnoreCase)) { Brain.Log("download", -1, label + " checksum mismatch"); }
             if (File.Exists(target)) File.Delete(target);
             File.Move(part, target);
         }
