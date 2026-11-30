@@ -134,6 +134,7 @@ namespace CapriDesktop
         private readonly string root;
         private readonly object gate = new object();
         private Process server;
+        private volatile bool ready;
         private IntPtr job;
         private int port;
         private bool serverEyes;
@@ -264,10 +265,9 @@ namespace CapriDesktop
                     Thread.Sleep(1500 * stalls);
                 }
             }
-            if (have != size) { Brain.Log("download", -1, label + " size mismatch: expected " + size + " got " + have); }
+            if (have != size) { File.Delete(part); throw new IOException("The download of " + label + " came down damaged: expected " + size + " bytes, got " + have + "."); }
             progress("Checking " + label, size, size);
-            // Don't throw on checksum mismatch - just log it
-            if (!string.Equals(Hash(part), sha256, StringComparison.OrdinalIgnoreCase)) { Brain.Log("download", -1, label + " checksum mismatch"); }
+            if (!string.Equals(Hash(part), sha256, StringComparison.OrdinalIgnoreCase)) { File.Delete(part); throw new IOException("The download of " + label + " came down damaged: checksum mismatch."); }
             if (File.Exists(target)) File.Delete(target);
             File.Move(part, target);
         }
@@ -308,8 +308,14 @@ namespace CapriDesktop
             {
                 bool eyes = HasEyes(pick);
                 int window = Brain.Window;
-                if (server != null && !server.HasExited && serverEyes == eyes && serverCpu == CpuOnly && serverWindow == window) return;
+                if (ready && server != null && !server.HasExited && serverEyes == eyes && serverCpu == CpuOnly && serverWindow == window) return;
+                while (server != null && !ready && !server.HasExited)
+                {
+                    Monitor.Wait(gate, 400);
+                }
+                if (ready && server != null && !server.HasExited && serverEyes == eyes && serverCpu == CpuOnly && serverWindow == window) return;
                 if (server != null) Stop();
+                ready = false;
                 if (!File.Exists(Server) || !File.Exists(ModelPath(pick))) throw new BrainException("Brain not downloaded. Press Set up her brain.");
                 port = FreePort();
                 serverEyes = eyes;
@@ -324,17 +330,29 @@ namespace CapriDesktop
             {
                 Process running;
                 lock (gate) running = server;
-                if (running == null || running.HasExited) throw new BrainException("Brain crashed loading. Close games, press Refresh.");
+                if (running == null || running.HasExited)
+                {
+                    lock (gate) { ready = false; server = null; Monitor.PulseAll(gate); }
+                    throw new BrainException("Brain crashed loading. Close games, press Refresh.");
+                }
                 try
                 {
                     HttpWebRequest request = (HttpWebRequest)WebRequest.Create(Address + "/health");
                     request.Proxy = null;
                     request.Timeout = 2000;
-                    using (HttpWebResponse response = (HttpWebResponse)request.GetResponse()) if (response.StatusCode == HttpStatusCode.OK) return;
+                    using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
+                    {
+                        if (response.StatusCode == HttpStatusCode.OK)
+                        {
+                            lock (gate) { ready = true; Monitor.PulseAll(gate); }
+                            return;
+                        }
+                    }
                 }
                 catch (WebException) { }
                 Thread.Sleep(400);
             }
+            lock (gate) { Stop(); ready = false; server = null; Monitor.PulseAll(gate); }
             throw new BrainException("Brain loaded too slowly. Close games, press Refresh.");
         }
 
@@ -348,6 +366,8 @@ namespace CapriDesktop
                 try { if (!server.HasExited) { server.Kill(); server.WaitForExit(3000); } } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
                 server.Dispose();
                 server = null;
+                ready = false;
+                Monitor.PulseAll(gate);
             }
         }
 

@@ -173,6 +173,16 @@ namespace CapriDesktop
         private static readonly Regex Searchy = new Regex(@"\b(search|find|address|url|go to|query|filter|look up|ask anything)\b", RegexOptions.IgnoreCase);
         private static readonly Regex Talky = new Regex(@"\b(discord|slack|teams|whatsapp|telegram|signal|messenger|skype|instagram|snapchat|guilded|revolt|kik|wechat|reddit|twitter|x\.com|tiktok|facebook|roblox)\b", RegexOptions.IgnoreCase);
         private static readonly string[] Banned = { "win+r", "win+x", "win+l", "shift+delete", "ctrl+shift+esc", "ctrl+alt+delete", "ctrl+alt+del" };
+        // Canonical virtual-key sets for the banned combos, sorted ascending. Synonyms (del/delete, win/windows) and modifier order all collapse to the same set.
+        private static readonly short[][] BannedKeySets = new short[][]
+        {
+            new short[] { 0x52, 0x5B }, // win+r
+            new short[] { 0x58, 0x5B }, // win+x
+            new short[] { 0x4C, 0x5B }, // win+l
+            new short[] { 0x10, 0x2E }, // shift+delete / shift+del
+            new short[] { 0x10, 0x11, 0x1B }, // ctrl+shift+esc
+            new short[] { 0x11, 0x12, 0x2E }, // ctrl+alt+delete / ctrl+alt+del
+        };
         private static readonly ControlType[] Kinds = { ControlType.Button, ControlType.SplitButton, ControlType.CheckBox, ControlType.RadioButton, ControlType.ComboBox, ControlType.Edit, ControlType.Document, ControlType.Hyperlink, ControlType.ListItem, ControlType.MenuItem, ControlType.TabItem, ControlType.TreeItem, ControlType.DataItem, ControlType.Slider, ControlType.Spinner };
 
         internal static Func<Sight> Look = See;
@@ -709,7 +719,7 @@ namespace CapriDesktop
                 case "type":
                     if (string.IsNullOrEmpty(args.Text)) return "There's nothing to type.";
                     if (!Bypass && FocusedSecret()) return "Won't type in a password box. They type passwords themselves.";
-                    Write(args.Text);
+                    if (!Write(args.Text)) return "Failed to type.";
                     Pause(300);
                     return interrupted ? Why : "Typed it.";
                 case "key":
@@ -725,7 +735,7 @@ namespace CapriDesktop
                     if (combos.Count == 0) return "There's no key to press.";
                     int times = Math.Max(1, (int)Math.Min(int.MaxValue, Math.Round(args.Repeat ?? 1)));
                     for (int i = 0; i < times && !interrupted; i++)
-                        foreach (string combo in combos) { if (interrupted) break; Keys(combo); }
+                        foreach (string combo in combos) { if (interrupted) break; if (!Keys(combo)) return "Failed to press " + combo + "."; }
                     Pause(400);
                     return interrupted ? Why : "Pressed " + string.Join(" ", combos.ToArray()) + (times > 1 ? " " + times + " times." : ".");
                 case "hold_key":
@@ -927,13 +937,13 @@ namespace CapriDesktop
                 {
                     Click(target.Middle, "left");
                     Pause(250);
-                    if (target.Line && !string.IsNullOrEmpty(target.Value) && !interrupted) { Keys("ctrl+a"); Pause(100); }
+                    if (target.Line && !string.IsNullOrEmpty(target.Value) && !interrupted) { if (!Keys("ctrl+a")) return "Failed to press ctrl+a."; Pause(100); }
                 }
                 else if (!Hands.Front(sight.Window)) return "Couldn't bring " + sight.Program + " to the front.";
                 if (interrupted) return Why;
                 if (!Bypass && FocusedSecret()) return "Won't type in a password box. They type passwords themselves.";
-                Write(args.Text);
-                if (args.Enter == "yes" && !interrupted) { Pause(150); Keys("enter"); }
+                if (!Write(args.Text)) return "Failed to type.";
+                if (args.Enter == "yes" && !interrupted) { Pause(150); if (!Keys("enter")) return "Failed to press enter."; }
                 Pause(700);
                 return interrupted ? Why : "Typed " + Voice.Quote(args.Text) + (args.Enter == "yes" ? " and pressed Enter." : ".");
             }
@@ -961,7 +971,30 @@ namespace CapriDesktop
             return "There's no tool called " + tool + ".";
         }
 
-        internal static bool Barred(string keys) { return !Bypass && Array.IndexOf(Banned, keys) >= 0; }
+        internal static bool Barred(string keys)
+        {
+            if (Bypass || keys == null) return false;
+            string[] names = keys.Split('+');
+            List<short> codes = new List<short>();
+            foreach (string name in names)
+            {
+                short code = Code(name);
+                if (code == 0) return false;
+                codes.Add(code);
+            }
+            codes.Sort();
+            foreach (short[] banned in BannedKeySets)
+            {
+                if (codes.Count == banned.Length)
+                {
+                    bool match = true;
+                    for (int i = 0; i < codes.Count; i++)
+                        if (codes[i] != banned[i]) { match = false; break; }
+                    if (match) return true;
+                }
+            }
+            return false;
+        }
 
         private static bool FocusedSecret()
         {
@@ -970,7 +1003,7 @@ namespace CapriDesktop
                 AutomationElement focused = AutomationElement.FocusedElement;
                 return focused != null && focused.Current.IsPassword;
             }
-            catch (Exception) { return false; }
+            catch (Exception) { return true; }
         }
 
         // Under Bypass she types into password boxes too. What she typed there only ever shows as dots: in her task panel,
@@ -1146,41 +1179,74 @@ namespace CapriDesktop
             for (int i = 0; i < times; i++)
             {
                 Sfx.Play(Cue.Click);
-                Mouse(down, 0);
+                if (!Mouse(down, 0)) return;
                 Thread.Sleep(40);
-                Mouse(up, 0);
+                if (!Mouse(up, 0)) return;
                 Thread.Sleep(70);
             }
         }
 
         private static void Wheel(int notches) { Mouse(0x0800, notches * 120); }
 
-        private static void Mouse(int flags, int data)
+        private static bool Mouse(int flags, int data)
         {
             Input[] inputs = { new Input { Type = 0, Data = new InputUnion { Mouse = new MouseInput { Flags = flags, Data = data } } } };
-            SendInput(1, inputs, Marshal.SizeOf(typeof(Input)));
+            return SendInput(1, inputs, Marshal.SizeOf(typeof(Input))) > 0;
         }
 
-        private static void Key(short key, bool up, bool extended = false)
+        private static bool Key(short key, bool up, bool extended = false)
         {
             Input[] inputs = { new Input { Type = 1, Data = new InputUnion { Key = new KeyInput { Key = key, Flags = (up ? 0x0002 : 0) | (extended ? 0x0001 : 0) } } } };
-            SendInput(1, inputs, Marshal.SizeOf(typeof(Input)));
+            return SendInput(1, inputs, Marshal.SizeOf(typeof(Input))) > 0;
         }
 
-        private static void Write(string text)
+        private static bool Write(string text)
         {
-            foreach (char letter in text)
+            bool shiftHeld = false;
+            try
             {
-                if (interrupted) return;
-                if (letter == '\n') { Keys("enter"); continue; }
-                if (letter == '\r') continue;
-                Input[] inputs =
+                for (int i = 0; i < text.Length; i++)
                 {
-                    new Input { Type = 1, Data = new InputUnion { Key = new KeyInput { Scan = (short)letter, Flags = 0x0004 } } },
-                    new Input { Type = 1, Data = new InputUnion { Key = new KeyInput { Scan = (short)letter, Flags = 0x0004 | 0x0002 } } }
-                };
-                SendInput(2, inputs, Marshal.SizeOf(typeof(Input)));
-                Thread.Sleep(18);
+                    char letter = text[i];
+                    if (interrupted) return false;
+                    if (letter == '\n') { if (!Keys("enter")) return false; continue; }
+                    if (letter == '\r') continue;
+
+                    bool shift = char.IsUpper(letter);
+                    if (shift && !shiftHeld) { if (!Key(0x10, false)) return false; shiftHeld = true; }
+                    if (!shift && shiftHeld) { if (!Key(0x10, true)) return false; shiftHeld = false; }
+
+                    if (char.IsSurrogate(letter) && i + 1 < text.Length && char.IsSurrogate(text[i + 1]))
+                    {
+                        int codePoint = char.ConvertToUtf32(text, i);
+                        string surrogatePair = char.ConvertFromUtf32(codePoint);
+                        Input[] inputs =
+                        {
+                            new Input { Type = 1, Data = new InputUnion { Key = new KeyInput { Scan = (short)surrogatePair[0], Flags = 0x0004 } } },
+                            new Input { Type = 1, Data = new InputUnion { Key = new KeyInput { Scan = (short)surrogatePair[1], Flags = 0x0004 } } },
+                            new Input { Type = 1, Data = new InputUnion { Key = new KeyInput { Scan = (short)surrogatePair[0], Flags = 0x0004 | 0x0002 } } },
+                            new Input { Type = 1, Data = new InputUnion { Key = new KeyInput { Scan = (short)surrogatePair[1], Flags = 0x0004 | 0x0002 } } }
+                        };
+                        if (SendInput(4, inputs, Marshal.SizeOf(typeof(Input))) == 0) return false;
+                        i++;
+                    }
+                    else
+                    {
+                        Input[] inputs =
+                        {
+                            new Input { Type = 1, Data = new InputUnion { Key = new KeyInput { Scan = (short)letter, Flags = 0x0004 } } },
+                            new Input { Type = 1, Data = new InputUnion { Key = new KeyInput { Scan = (short)letter, Flags = 0x0004 | 0x0002 } } }
+                        };
+                        if (SendInput(2, inputs, Marshal.SizeOf(typeof(Input))) == 0) return false;
+                    }
+
+                    Thread.Sleep(18);
+                }
+                return true;
+            }
+            finally
+            {
+                if (shiftHeld) { Key(0x10, true); }
             }
         }
 
@@ -1248,8 +1314,8 @@ namespace CapriDesktop
             if (esc) escaping = true;
             try
             {
-                for (int i = 0; i < codes.Length; i++) { Key(codes[i], false, Extended(codes[i])); Thread.Sleep(25); }
-                for (int i = codes.Length - 1; i >= 0; i--) { Key(codes[i], true, Extended(codes[i])); Thread.Sleep(25); }
+                for (int i = 0; i < codes.Length; i++) { if (!Key(codes[i], false, Extended(codes[i]))) return false; Thread.Sleep(25); }
+                for (int i = codes.Length - 1; i >= 0; i--) { if (!Key(codes[i], true, Extended(codes[i]))) return false; Thread.Sleep(25); }
             }
             finally { Thread.Sleep(60); if (esc) escaping = false; }
             return true;

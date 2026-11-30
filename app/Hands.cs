@@ -134,13 +134,13 @@ namespace CapriDesktop
             @"|^(i (want|need|wanna|would like) (you to |to )?(open|launch|play|listen|watch|search|remember|forget|mute|unmute|deafen)|^(deafen|undeafen|keep in mind|make a note)|let's (play|listen|watch)|find (me )?.+ (on|online)|can (you|u) see)\b" +
             "|" + LookupWords +
             @"|^(ouvre|ouvrir|lancer?|d[ée]marrer?|fermer?|quitter?|r[ée]duis|r[ée]duire|minimiser?|chercher?|rechercher?|mets|mettre|jouer?|passer?|couper?|augmenter?|baisser?|regarder?|afficher?|montre-moi|va sur|aller sur|retourne sur)\b" +
-            @"|^(открыть|открой|открывай|запустить|запусти|запускай|старт|включи|включить|пуск|закрыть|закрой|закрывай|выключить|выключи|останови|стоп|переключи|переключись|перейди|перейти|сверни|свернуть|разверни|развернуть|покажи|показать|включить|ищи|ищи это|поищи)\b" +
+            @"|^(открыть|открой|открывай|запустить|запусти|запускай|старт|включи|включить|пуск|закрыть|закрой|закрывай|выключить|выключи|останови|стоп|переключи|переключись|перейди|перейти|сверни|свернуть|разверни|развернуть|покажи|показать|включить|ищи|ищи это|поищи|погугли|найди|найти|напиши|напись|набери|введи|впиши|скажи|произнеси|написать|напишите|наберите|введите|скажите|произнесите|отправь|отправьте|позвони|прокрути|прокрутите|нажми|нажмите|кликни|кликните|войди|войдите|заполни|заполните|используй|используйте|создай|создайте|рисуй|рисуйте|перемести|переместите|скопируй|скопируйте|сохрани|сохрани|вставь|вставьте|удали|удали|переименуй|переименуйте|отмени|отмените|повтори|повторите|запиши|запишите|включи музыку|выключи музыку|следующий трек|предыдущий трек|паузу|паузу)\b" +
             @"|^(tu vois|qu'est-ce que (tu vois|je fais)|c'est quoi (cette|la) (chanson|musique)|quelle (chanson|musique)|qu'est-ce qu'il y a sur mon [ée]cran)\b", RegexOptions.IgnoreCase);
 
         private static readonly Regex Errands = new Regex(
             @"^(send|dm|pm|reply to|respond to)\b(?!\s+(me|us|help)\b)|^(message|msg|text|ping) (?!(is|was|are|were|from|looks|said|says|me|us)\b)\w|^(post|tweet) (this|that|it|a|an|my|our|something|on|in|to)\b" +
             @"|^(tell|ask|say|let|invite|kick|ban|add|react|call|ring|share|pin|block|unblock|unfriend) .+\b(on|in|into|through|via|over|to) (the |my )?(#\S+|discord|slack|teams|whatsapp|telegram|signal|messenger|skype|instagram|insta|snapchat|snap|reddit|twitter|tiktok|facebook|roblox|steam|(group )?chat|call|vc|server|channel|gc|dms?)(?!\w)" +
-            @"|^type (?!(of|is|was)\b)\w|^(click|tap|double click|right click) (?!(bait|is|was)\b)\w|^scroll (up|down|left|right|to|through)\b|^(fill (in|out)|sign in|log in)\b" +
+            @"|^type (?!(of|is|was)\b)\w|^(напиши|набери|введи|скажи|отправь|позвони|прокрути|войди|войдите|заполни|заполните|используй|используйте|создай|создайте|рисуй|рисуйте|перемести|переместите|скопируй|скопируйте|сохрани|сохрани|вставь|вставьте|удали|удали|переименуй|переименуйте|отмени|отмените|повтори|повторите|запиши|запишите)\s+.+|^(click|tap|double click|right click) (?!(bait|is|was)\b)\w|^scroll (up|down|left|right|to|through)\b|^(fill (in|out)|sign in|log in)\b" +
             @"|^(end|leave|hang up|disconnect( from)?|join|accept|decline|pick up|answer|reject|hop (in|on|off)|get off) (the |my |this |that |a |our |their )?(\w+('s)? )?(call|vc|voice (chat|channel|call)|video call|meeting|stream|server|channel)\b|^(hang up|disconnect|hop off|get off)( (the )?(call|vc))?$", RegexOptions.IgnoreCase);
         private static readonly Regex Opener = new Regex(@"^((great|nice|cool|sweet|perfect|awesome|amazing|alright|alr|aight|bet|thanks|thank you|thx|ty|so|and|now|also|oh|wait|um|uh|hmm|lol|lmao|bro|dude|bruh)[\s,!.]+)+(?=((hey|yo|ok|okay)[\s,]+)?(capri\b|(can|could|would|will) (you|u)\b|please\b|pls\b|plz\b))", RegexOptions.IgnoreCase);
 
@@ -208,7 +208,7 @@ namespace CapriDesktop
                 if (tool == "use_computer") return string.IsNullOrWhiteSpace(args.Task) ? "Which job, choom?" : Safety.Stops(args.Task) != null ? "Not doing that, choom." : Work(args.Task.Trim(), args.Asked);
                 if (tool == "shortcut") return Shortcut(args.Name);
                 if (tool == "remember") return args.Action == "forget" ? Brain.Unnote(Theirs(args.Text)) : CallMe(args.Text) ?? Brain.Note(Theirs(args.Text));
-                if (tool == "power") return Turn(args.Action, args.Minutes);
+                if (tool == "power") return Valid("power", args) ? Turn(args.Action, args.Minutes) : "That power action isn't allowed.";
                 return "There's no tool called " + tool + ".";
             }
             catch (Exception error) { return "That didn't work: " + error.Message; }
@@ -310,7 +310,7 @@ namespace CapriDesktop
         {
             string text = Asked(said);
             if (calls.Exists(call => call.Key == "use_computer" || call.Key == "look_at_screen" || call.Key == "media" || call.Key == "play_music")) return;
-            if (Wants(said) && ((Errand(said) && !calls.Exists(call => call.Key == "shortcut" || call.Key == "remember")) || Regex.IsMatch(text, @"\s(and|then|&)\s+(then\s+)?(\w+\s+)?(search|look|type|click|go|make|create|write|find|open|sign|log|send|start|join|watch|check|put|add|draw|set|turn|say|tell|message|text|dm|reply|post|ask|paste|share|ping)\b", RegexOptions.IgnoreCase)))
+            if (Wants(said) && ((Errand(said) && !calls.Exists(call => call.Key == "shortcut" || call.Key == "remember")) || Regex.IsMatch(text, @"\s(and|then|&)\s+(then\s+)?(\w+\s+)?(search|look|type|click|go|make|create|write|find|open|sign|log|send|start|join|watch|check|put|add|draw|set|turn|say|tell|message|text|dm|reply|post|ask|paste|share|ping|напиши|набери|введи|скажи|отправь|прокрути|войди|войдите|заполни|заполните|используй|используйте|создай|создайте|рисуй|рисуйте|перемести|переместите|скопируй|скопируйте|сохрани|сохрани|вставь|вставьте|удали|удали|переименуй|переименуйте|отмени|отмените|повтори|повторите|запиши|запишите)\b", RegexOptions.IgnoreCase)))
             {
                 calls.Clear();
                 calls.Add(new KeyValuePair<string, ToolArguments>("use_computer", new ToolArguments { Task = text }));
@@ -881,10 +881,35 @@ namespace CapriDesktop
 
         internal static string Address(string site, string search)
         {
-            string host = Regex.Replace((site ?? "").Trim().ToLowerInvariant(), @"^(https?://)?(www\.)?", "");
+            string input = (site ?? "").Trim();
             bool searching = !string.IsNullOrWhiteSpace(search);
+
+            // Normalise only scheme and hostname; preserve path, query and fragment case.
+            string scheme = "";
+            string rest = input;
+            int schemeEnd = input.IndexOf("://", StringComparison.OrdinalIgnoreCase);
+            if (schemeEnd >= 0)
+            {
+                scheme = input.Substring(0, schemeEnd).ToLowerInvariant() + "://";
+                rest = input.Substring(schemeEnd + 3);
+            }
+            else
+            {
+                scheme = "https://";
+            }
+            int pathStart = rest.IndexOfAny(new char[] { '/', '?', '#' });
+            string hostPart = pathStart >= 0 ? rest.Substring(0, pathStart) : rest;
+            string pathPart = pathStart >= 0 ? rest.Substring(pathStart) : "";
+            if (hostPart.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) hostPart = hostPart.Substring(4);
+            hostPart = hostPart.ToLowerInvariant();
+            if (hostPart.Length == 0) return null;
+            if (hostPart.IndexOf('.') < 0) hostPart += ".com";
+            string normalized = scheme + hostPart + pathPart;
+
             if (searching)
             {
+                string host = normalized;
+                host = Regex.Replace(host, @"^https?://", "");
                 for (int i = 0; i < Searches.GetLength(0); i++)
                 {
                     string key = Searches[i, 0];
@@ -892,10 +917,8 @@ namespace CapriDesktop
                 }
                 return Searches[1, 1] + Uri.EscapeDataString((search.Trim() + " " + host).Trim());
             }
-            if (host.Length == 0) return null;
-            if (host.IndexOf('.') < 0) host += ".com";
             Uri uri;
-            if (!Uri.TryCreate("https://" + host, UriKind.Absolute, out uri) || uri.Host.IndexOf('.') < 0 || uri.UserInfo.Length > 0) return null;
+            if (!Uri.TryCreate(normalized, UriKind.Absolute, out uri) || uri.Host.IndexOf('.') < 0 || uri.UserInfo.Length > 0) return null;
             return uri.AbsoluteUri;
         }
 
@@ -1084,6 +1107,8 @@ namespace CapriDesktop
 
         private static string Turn(string action, string minutes)
         {
+            if (action != "cancel" && action != "shut_down" && action != "restart" && action != "lock" && action != "sign_out" && action != "sleep")
+                return "That power action isn't allowed.";
             int later;
             if (!int.TryParse((minutes ?? "").Trim(), out later) || later < 0) later = 0;
             later = Math.Min(later, 1440);
@@ -1106,6 +1131,8 @@ namespace CapriDesktop
 
         private static bool Switch(string action, int seconds)
         {
+            if (action != "cancel" && action != "shut_down" && action != "restart" && action != "lock" && action != "sign_out" && action != "sleep")
+                return false;
             if (action == "cancel")
             {
                 bool stopped;

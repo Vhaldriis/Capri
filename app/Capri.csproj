@@ -6,10 +6,11 @@
     <AssemblyName>Capri</AssemblyName>
     <RootNamespace>CapriDesktop</RootNamespace>
     <ApplicationIcon>../assets/chip.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <WindowsSdkVersion Condition="'$(WindowsSdkVersion)' == ''">10.0.28000.0</WindowsSdkVersion>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../assets/sprites/*.png" LogicalName="Capri.Sprite.%(Filename)%(Extension)" />
@@ -42,7 +43,7 @@
       <HintPath>C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF\WindowsBase.dll</HintPath>
     </Reference>
     <Reference Include="Windows">
-      <HintPath>C:\Program Files (x86)\Windows Kits\10\UnionMetadata\10.0.28000.0\Windows.winmd</HintPath>
+      <HintPath>C:\Program Files (x86)\Windows Kits\10\UnionMetadata\$(WindowsSdkVersion)\Windows.winmd</HintPath>
       <IsWinMDFile>true</IsWinMDFile>
     </Reference>
   </ItemGroup>

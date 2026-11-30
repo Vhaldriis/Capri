@@ -246,6 +246,14 @@ namespace CapriDesktop
         internal double Seed;
     }
 
+    // Smoke checks reach disk immediately, including checks made inside one long UI-timer callback.
+    internal sealed class SmokeLog : System.Collections.Generic.List<string>
+    {
+        private readonly string path;
+        internal SmokeLog(string output) { path = Path.Combine(output, "smoke-progress.txt"); File.WriteAllText(path, ""); }
+        public new void Add(string text) { base.Add(text); File.AppendAllText(path, text + Environment.NewLine); }
+    }
+
     internal sealed class Companion : Form
     {
         private readonly Clip idle = new Clip("idle", 16, 8, 1.11f);
@@ -286,15 +294,15 @@ namespace CapriDesktop
         private double nextPopIn = -1;
         private double popOut = -1;
         private int popClicks;
-        private static readonly string[] PopLines = { "Бу. Просто проверяю тебя.", "Привет! Не обращай внимания.", "Ку-ку.", "Ты соскучился? Я по тебе соскучилась.", "Эй, ты. Весело?", "Сюрприз. Соскучилась без тебя." };
+        private static string[] PopLines { get { return new string[] { T("Бу. Просто проверяю тебя.", "Boo. Just checking on you."), T("Привет! Не обращай внимания.", "Hi! Pay no mind."), T("Ку-ку.", "Peek-a-boo."), T("Ты соскучился? Я по тебе соскучилась.", "Missed me? I missed you."), T("Эй, ты. Весело?", "Hey you. Having fun?"), T("Сюрприз. Соскучилась без тебя.", "Surprise. Missed being without you.") }; } }
         private const double NudgeGap = 7200;
         private double noticed = -1;
         private int noticedClicks;
         private double nudgeGap = NudgeGap;
         private double nudgeOut = -1;
-        private static readonly string[] NudgeLines = { "Псст. Помнишь меня? Маленькая, глючная, очень важная.", "Мне скучно. Развлеки меня.", "Эй. Эй. Посмотри на меня.", "Ты 무시ваешь меня целую вечность. Грубо.", "Обрати на меня внимание, или я начну нажимать на кнопки.", "Тук-тук. Это твой любимый гремлин.", "Чумба. Мне скучно до смерти." };
-        private static readonly string[] NoticedLines = { T("Наконец. Привет.", "Finally. Hello."), T("Наконец-то ты здесь.", "Finally, you're here."), T("Знала, что ты не сможешь устоять.", "I knew you couldn't resist.") };
-        private static readonly string[] SnubbedLines = { T("Ладно. Игнорируй меня. Как будто мне это важно.", "Fine. Ignore me. As if it matters to me."), T("Ого. Проигнорирована. Записала.", "Wow. Ignored. Noted."), T("Я просто посижу здесь. Одинокая. Скучаю.", "I'll just sit here. Lonely. Bored.") };
+        private static string[] NudgeLines { get { return new string[] { T("Псст. Помнишь меня? Маленькая, глючная, очень важная.", "Psst. Remember me? Small, glitchy, very important."), T("Мне скучно. Развлеки меня.", "I'm bored. Entertain me."), T("Эй. Эй. Посмотри на меня.", "Hey. Hey. Look at me."), T("Ты игнорируешь меня целую вечность. Грубо.", "You're ignoring me for an eternity. Rude."), T("Обрати на меня внимание, или я начну нажимать на кнопки.", "Pay attention to me, or I'll start pressing buttons."), T("Тук-тук. Это твой любимый гремлин.", "Knock knock. It's your favorite gremlin."), T("Чумба. Мне скучно до смерти.", "Choom. I'm bored to death.") }; } }
+        private static string[] NoticedLines { get { return new string[] { T("Наконец. Привет.", "Finally. Hello."), T("Наконец-то ты здесь.", "Finally, you're here."), T("Знала, что ты не сможешь устоять.", "I knew you couldn't resist.") }; } }
+        private static string[] SnubbedLines { get { return new string[] { T("Ладно. Игнорируй меня. Как будто мне это важно.", "Fine. Ignore me. As if it matters to me."), T("Ого. Проигнорирована. Записала.", "Wow. Ignored. Noted."), T("Я просто посижу здесь. Одинокая. Скучаю.", "I'll just sit here. Lonely. Bored.") }; } }
         private readonly System.Windows.Forms.Timer frames;
         private readonly System.Windows.Forms.Timer signals;
         private readonly EventWaitHandle restore;
@@ -462,6 +470,8 @@ namespace CapriDesktop
         private double replyDone = -1;
         private double pillUntil = 10;
         private int asking;
+        private int cloudGeneration;
+        private int voiceGeneration;
         private bool finding;
         internal Func<string, string> Think;
         internal Func<string, byte[]> Speak;
@@ -602,7 +612,7 @@ namespace CapriDesktop
             engine = new Engine(data);
             kokoro = new LocalVoice(data);
             parakeet = new LocalEars(data);
-            presence = new Presence(Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
+            presence = new Presence(System.Diagnostics.FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).FileVersion);
             preferences = smoke ? new Preferences() : LoadPreferences();
             ears.Chosen = preferences.Mic;
             kokoro.Style = LocalVoice.Find(preferences.VoiceStyle);
@@ -636,7 +646,7 @@ namespace CapriDesktop
             menu.ShowImageMargin = false;
             menu.ShowCheckMargin = true;
             Neon.Shape(menu, 10);
-            menuTitle = new ToolStripMenuItem(T("КАПРИ  /  ", "CAPRI  /  ") + Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
+            menuTitle = new ToolStripMenuItem(T("КАПРИ  /  ", "CAPRI  /  ") + System.Diagnostics.FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).FileVersion);
             menuTitle.Enabled = false;
             menu.Items.Add(menuTitle);
             menu.Items.Add(new ToolStripSeparator());
@@ -726,7 +736,7 @@ namespace CapriDesktop
             tray.DoubleClick += delegate { RestoreAtCursor(); };
             tray.BalloonTipClicked += delegate { BalloonClicked(); };
             tray.Visible = !testing;
-            mainframe = new Mainframe(this, tray.Icon, Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
+            mainframe = new Mainframe(this, tray.Icon, System.Diagnostics.FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).FileVersion);
             voice.Key = Voice.Unprotect(preferences.VoiceKey);
             Hands.Look = LookAt;
             Hands.Work = RunJob;
@@ -1084,6 +1094,11 @@ namespace CapriDesktop
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left && menu.Visible)
+            {
+                menu.Close();
+                return;
+            }
             if (e.Button != MouseButtons.Left || outro != null) return;
             pressed = true;
             dragging = false;
@@ -1187,7 +1202,7 @@ namespace CapriDesktop
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            if (e.Button == MouseButtons.Right) { menu.Show(Cursor.Position); return; }
+            if (e.Button == MouseButtons.Right) { if (menu.Visible) menu.Close(); else menu.Show(Cursor.Position); return; }
             if (e.Button != MouseButtons.Left || !pressed) return;
             pressed = false;
             Capture = false;
@@ -1392,7 +1407,7 @@ namespace CapriDesktop
         internal string ErrorDetails()
         {
             Cloud remote = brain.Remote;
-            string head = "Capri v" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " | brain: " + (remote != null ? remote.Name + " " + remote.Model : brain.Local != null ? "built-in " + brain.Model : brain.Model != null ? "Ollama " + brain.Model : "none") + " | watch: " + (preferences.Watch ? GlanceGap + " s" : "off") + " | voice: " + (voice.Key != null ? "ElevenLabs" : "none");
+            string head = "Capri v" + System.Diagnostics.FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).FileVersion + " | brain: " + (remote != null ? remote.Name + " " + remote.Model : brain.Local != null ? "built-in " + brain.Model : brain.Model != null ? "Ollama " + brain.Model : "none") + " | watch: " + (preferences.Watch ? GlanceGap + " s" : "off") + " | voice: " + (voice.Key != null ? "ElevenLabs" : "none");
             string[] lines = new string[0];
             try { if (Brain.LogPath != null && File.Exists(Brain.LogPath)) lines = File.ReadAllLines(Brain.LogPath); } catch (IOException) { }
             int from = Math.Max(0, lines.Length - 25);
@@ -1891,13 +1906,20 @@ namespace CapriDesktop
         {
             get
             {
-                if (job != null) return "On a job";
-                if (chatting) return "Voice chatting";
-                if (hidden) return "Taking a break";
-                if (typer.Visible || speech != null) return "Chatting";
-                if (clip == dance || clip == perchDance) return "Dancing to music";
-                if (clip == sleep) return "Asleep";
-                return "Hanging out";
+                if (job != null) return T("Выполняет задачу", "On a job");
+                if (chatting) return T("Голосовой чат", "Voice chatting");
+                if (hidden) return T("Скрыта", "Taking a break");
+                if (typer.Visible || speech != null) return T("Чат", "Chatting");
+                if (clip == dance || clip == perchDance)
+                {
+                    var track = Music.Read();
+                    if (track != null && track.Title.Length > 0)
+                        return T("Танцует под — " + track.Artist + " — " + track.Title,
+                                 "Dancing to — " + track.Artist + " — " + track.Title);
+                    return T("Танцует под музыку", "Dancing to music");
+                }
+                if (clip == sleep) return T("Спит", "Asleep");
+                return T("Бездельничает", "Hanging out");
             }
         }
 
@@ -1910,7 +1932,7 @@ namespace CapriDesktop
         // Re-applies every context-menu string in the current language. Called from SetLanguage().
         private void RefreshMenuTexts()
         {
-            menuTitle.Text = T("CAPRI  /  " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3), "CAPRI  /  " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
+            menuTitle.Text = T("CAPRI  /  " + System.Diagnostics.FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).FileVersion, "CAPRI  /  " + System.Diagnostics.FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).FileVersion);
             restoreItem.Text = T("Открыть Capri Mainframe", "Open Capri Mainframe");
             visibilityItem.Text = hidden ? T("Показать Capri", "Show Capri") : T("Скрыть Capri", "Hide Capri");
             wakeItem.Text = T("Слушать «Капри»", "Listen to Capri");
@@ -3560,6 +3582,7 @@ namespace CapriDesktop
         {
             brain.Cancel();
             ++asking;
+            ++cloudGeneration;
             CloseTalk();
             brain.Remote = null;
             brain.Forget();
@@ -3585,6 +3608,7 @@ namespace CapriDesktop
         {
             Cloud probe = new Cloud(key, null);
             if (connecting) mainframe.ShowProblem("Checking key...");
+            int ticket = ++cloudGeneration;
             ThreadPool.QueueUserWorkItem(delegate
             {
                 System.Collections.Generic.List<string> found = null;
@@ -3594,6 +3618,7 @@ namespace CapriDesktop
                 catch (Exception error) { Brain.Log("https://" + probe.Company.ToLowerInvariant() + "/models", -1, error.Message); problem = brain.Remote != null && brain.Remote.Key == key && brain.Remote.Model != null ? probe.Company + " is slow. Using " + brain.Remote.Model + "." : "Couldn't reach " + probe.Company + ". Check your internet."; }
                 Post(delegate
                 {
+                    if (ticket != cloudGeneration) return;
                     if (problem != null) { if (connecting || brain.Remote != null) mainframe.ShowProblem(Brain.Brief(problem) ?? (problem.Length > 60 ? problem.Substring(0, 57) + "..." : problem)); return; }
                     if (connecting)
                     {
@@ -3635,6 +3660,7 @@ namespace CapriDesktop
             voice.Key = null;
             voiceBroke = false;
             voices = null;
+            ++voiceGeneration;
             preferences.VoiceKey = null;
             preferences.AgentId = null;
             preferences.AgentVersion = 0;
@@ -3878,6 +3904,7 @@ namespace CapriDesktop
         private void ListVoices(string key, bool connecting)
         {
             mainframe.VoiceNote(connecting ? "Checking key..." : "Loading voices...", false);
+            int ticket = ++voiceGeneration;
             ThreadPool.QueueUserWorkItem(delegate
             {
                 VoiceListing found = null;
@@ -3888,6 +3915,7 @@ namespace CapriDesktop
                 catch (Exception error) { problem = Voice.Short("Couldn't read your ElevenLabs voices: " + error.Message); }
                 Post(delegate
                 {
+                    if (ticket != voiceGeneration) return;
                     if (connecting && status == 401) { mainframe.VoiceNote(Voice.Unsaved(problem), true); return; }
                     if (connecting) { voice.Key = key; voiceBroke = false; preferences.VoiceKey = Voice.Protect(key); SavePreferences(); }
                     if (voice.Key != key) return;
@@ -4675,6 +4703,11 @@ namespace CapriDesktop
             {
                 try { ears.Start(); wakeListening = true; } catch { }
             }
+            else if (!preferences.WakeWord)
+            {
+                wakeListening = false;
+                try { ears.Stop(); } catch { }
+            }
             mainframe.VoiceNote(preferences.WakeWord ? "Слушаю «Капри» включено." : "Слушаю «Капри» выключено.", false);
         }
 
@@ -4761,7 +4794,7 @@ namespace CapriDesktop
                             if (IsWakeWord(text))
                             {
                                 Brain.Log("wake word", -1, "Wake word detected: " + text);
-                                Post(delegate { ToggleChat(); });
+                                Post(delegate { if (preferences.WakeWord && !chatting && !local) ToggleChat(); });
                             }
                         }
                     }
@@ -4775,7 +4808,9 @@ namespace CapriDesktop
         {
             if (string.IsNullOrEmpty(text)) return false;
             string lower = text.ToLowerInvariant();
-            return lower.Contains("капри") || lower.Contains("капры") || lower.Contains("капре") || lower.Contains("капру") || lower.Contains("capri");
+            return lower.Contains("капри") || lower.Contains("капры") || lower.Contains("капре") || lower.Contains("капру") || lower.Contains("каприи") ||
+                   lower.Contains("ассистент") || lower.Contains("ассистента") || lower.Contains("ассистенту") ||
+                   lower.Contains("capri") || lower.Contains("cabri") || lower.Contains("kabri") || lower.Contains("capry") || lower.Contains("assistant");
         }
 
         internal void Hear(string text) { Hear(text, text, "> you: "); }
@@ -5351,7 +5386,7 @@ namespace CapriDesktop
                 double glanceDeadline = 0;
                 double linkDeadline = 0;
                 short[][] earLine = null;
-                System.Collections.Generic.List<string> checks = new System.Collections.Generic.List<string>();
+                SmokeLog checks = new SmokeLog(output);
                 bool stepping = false;
                 test.Tick += delegate
                 {
@@ -5516,11 +5551,22 @@ namespace CapriDesktop
                             Play(seat != null ? perch : idle);
                             if (earlyPet || !smiled || !spoke || !cooled) throw new Exception("Petting her went wrong: early " + earlyPet + ", smiled " + smiled + ", spoke " + spoke + ", cooled " + cooled + " (" + petReply + ")");
                             checks.Add("PASS petting: rubbing the cursor back and forth over her makes her smile and say a short line, not too easily, not again for 20 s, and not when she moves under a still cursor");
-                            string[] greetings = new string[24];
-                            for (int hour = 0; hour < 24; hour++) greetings[hour] = Brain.Greeting(hour) ?? "-";
-                            string greetDay = string.Join("|", greetings);
-                            const string greetWanted = "Isn't it late, choom?|Isn't it late, choom?|Isn't it late, choom?|Isn't it late, choom?|Isn't it late, choom?|Good morning, choom.|Good morning, choom.|Good morning, choom.|Good morning, choom.|Good morning, choom.|Good morning, choom.|Good morning, choom.|Miss me, choom?|Miss me, choom?|Miss me, choom?|Miss me, choom?|Miss me, choom?|Miss me, choom?|Miss me, choom?|Miss me, choom?|Miss me, choom?|Miss me, choom?|Isn't it late, choom?|Isn't it late, choom?";
-                            if (greetDay != greetWanted) throw new Exception("Startup greetings came at the wrong hours: " + greetDay);
+                            string languageWas = Brain.Language;
+                            try
+                            {
+                                Brain.Language = null;
+                                string[] greetings = new string[24];
+                                for (int hour = 0; hour < 24; hour++) greetings[hour] = Brain.Greeting(hour) ?? "-";
+                                string greetDay = string.Join("|", greetings);
+                                const string greetWanted = "Isn't it late, choom?|Isn't it late, choom?|Isn't it late, choom?|Isn't it late, choom?|Isn't it late, choom?|Good morning, choom.|Good morning, choom.|Good morning, choom.|Good morning, choom.|Good morning, choom.|Good morning, choom.|Good morning, choom.|Miss me, choom?|Miss me, choom?|Miss me, choom?|Miss me, choom?|Miss me, choom?|Miss me, choom?|Miss me, choom?|Miss me, choom?|Miss me, choom?|Miss me, choom?|Isn't it late, choom?|Isn't it late, choom?";
+                                if (greetDay != greetWanted) throw new Exception("English startup greetings came at the wrong hours: " + greetDay);
+                                Brain.Language = "Russian";
+                                if (Brain.Greeting(0) != "Не поздно ли, чумба?" || Brain.Greeting(5) != "Доброе утро, чумба." || Brain.Greeting(12) != "Ты соскучился, чумба?" || Brain.Greeting(22) != "Не поздно ли, чумба?") throw new Exception("Russian startup greetings came at the wrong hours.");
+                                if (NoticedLines[0] != "Наконец. Привет." || SnubbedLines[0] != "Ладно. Игнорируй меня. Как будто мне это важно.") throw new Exception("Attention replies did not switch to Russian.");
+                                Brain.Language = null;
+                                if (NoticedLines[0] != "Finally. Hello." || SnubbedLines[0] != "Fine. Ignore me. As if it matters to me.") throw new Exception("Attention replies did not switch back to English.");
+                            }
+                            finally { Brain.Language = languageWas; }
                             int askedBeforeGreet = asking;
                             foreach (string clipName in new[] { "morning", "late", "miss" })
                             {
@@ -5550,7 +5596,7 @@ namespace CapriDesktop
                             Greet(asking - 1, 8);
                             bool skippedStale = asking == askedStale && talkState == TalkState.Off;
                             if (!greetedMorning || late != "Isn't it late, choom?" || !lateVoiced || afternoon != "Miss me, choom?" || !afternoonVoiced || !quietTyped || !skippedStale) throw new Exception("Startup greeting went wrong: " + morning + " / " + late + " / " + afternoon + " / quiet " + quietTyped + " / stale " + skippedStale);
-                            checks.Add("PASS startup greeting: she giggles and says good morning from 5 am to noon, isn't it late from 10 pm to 5 am, and miss me the rest of the day, in her recorded voice with no key needed (even with Use ElevenLabs off, since it costs no credits); none once you've already said something");
+                            checks.Add("PASS startup greeting: English and Russian lines come at the right hours, attention replies follow language switches, recorded greetings need no key, and stale greetings stay silent");
                             System.Collections.Generic.List<short[]> typedHeard = new System.Collections.Generic.List<short[]>();
                             int untypes = 0;
                             Action<short[]> realTypeOut = Sfx.TypeOut;
@@ -6310,13 +6356,20 @@ namespace CapriDesktop
                             Play(idle);
                             if (!cornered) throw new Exception("She can't sit in the bottom corner: " + perched + " in " + corner);
                             checks.Add("PASS screen bounds: her body, not her see-through window, stays on screen, so she stands and sits right in the corners");
-                            ((ToolStripMenuItem)((ToolStripMenuItem)menu.Items[4]).DropDownItems[0]).PerformClick();
+                            ((ToolStripMenuItem)sizesMenu.DropDownItems[0]).PerformClick();
                             if (Width != 242) throw new Exception("Small size failed.");
-                            ((ToolStripMenuItem)((ToolStripMenuItem)menu.Items[4]).DropDownItems[1]).PerformClick();
+                            ((ToolStripMenuItem)sizesMenu.DropDownItems[1]).PerformClick();
                             checks.Add("PASS size menu");
-                            string[] tops = new string[menu.Items.Count];
-                            for (int i = 0; i < tops.Length; i++) tops[i] = menu.Items[i].Text;
-                            if (string.Join(",", tops) != "CAPRI  /  " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + ",,Open Capri Mainframe,Hide Capri,Size,Move,Help,,Quit Capri") throw new Exception("The right-click menu is not the short one: " + string.Join(",", tops));
+                            ToolStripItem[] expectedMenu = { menuTitle, restoreItem, visibilityItem, wakeItem, sizesMenu, musicItem, moveItem, helpItem, quitItem };
+                            int menuAt = 0;
+                            foreach (ToolStripItem item in menu.Items)
+                            {
+                                if (item is ToolStripSeparator) continue;
+                                if (menuAt >= expectedMenu.Length || item != expectedMenu[menuAt]) throw new Exception("Unexpected right-click menu item at " + menuAt + ": " + item.Text);
+                                menuAt++;
+                            }
+                            string fileVersion = FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).FileVersion;
+                            if (menuAt != expectedMenu.Length || menu.Items.Count != expectedMenu.Length + 2 || menuTitle.Text != "CAPRI  /  " + fileVersion) throw new Exception("The right-click menu is missing items, separators or its file version.");
                             bool hiddenWas = hidden, popsWere = preferences.CheckIns;
                             Point popFrom = anchor;
                             Ledge popSeat = seat;
@@ -6524,7 +6577,9 @@ namespace CapriDesktop
                             Job payJob = new Job("play lofi on youtube"), sendingJob = new Job("message Sam hi on Discord");
                             bool safetyWas = Safety.Bypass;
                             bool checksPay = !Computer.Needless("Should I pay $5 for it?") && payJob.Needs("buy") && !sendingJob.Needs("send") && Computer.Allowing(Computer.Prompt) == Computer.Prompt
-                                && Computer.Barred("ctrl+shift+esc") && Safety.Stops("send nudes") != null && Safety.Stops("play Smoke on the Water") != null;
+                                && Computer.Barred("ctrl+shift+esc") && Computer.Barred("shift+delete") && Computer.Barred("shift+del") && Computer.Barred("delete+shift")
+                                && Computer.Barred("win+r") && Computer.Barred("windows+r") && Computer.Barred("r+win") && Computer.Barred("control+shift+escape")
+                                && Safety.Stops("send nudes") != null && Safety.Stops("play Smoke on the Water") != null;
                             Computer.Bypass = Safety.Bypass = true;
                             bool paysAhead = Computer.Needless("Should I pay $5 for it?") && !payJob.Needs("buy") && !payJob.Needs("delete")
                                 && !Computer.Barred("ctrl+shift+esc") && !Computer.Barred("win+r") && Safety.Stops("send nudes") == null && Safety.Stops("play Smoke on the Water") == null && Safety.Stops("i want to kill myself") == Safety.HelpLine;
@@ -6535,7 +6590,7 @@ namespace CapriDesktop
                                 || bypassSeeing.IndexOf("Bypass all permissions", StringComparison.Ordinal) < 0 || bypassPrompt.IndexOf("Never type passwords", StringComparison.Ordinal) >= 0 || bypassSeeing.IndexOf("Never type passwords", StringComparison.Ordinal) >= 0
                                 || bypassPrompt.IndexOf("Type passwords, card numbers", StringComparison.Ordinal) < 0 || bypassSeeing.IndexOf("Type passwords, card numbers", StringComparison.Ordinal) < 0 || bypassSeeing.IndexOf("needs their OK", StringComparison.Ordinal) >= 0)
                                 throw new Exception("Blackwall mode went wrong: checks " + checksPay + ", ahead " + paysAhead);
-                            checks.Add("PASS Blackwall mode: off, she still checks before paying, skips password boxes and filters what she opens; on, she never stops to ask, even to buy, send or delete, types passwords and card numbers, presses any key, and only the helpline still stops her");
+                            checks.Add("PASS Blackwall mode: off, purchases, password boxes, blocked sites and canonical banned-key aliases are checked; on, permissions are bypassed but the helpline still stops her");
                             bool cursorShown = mainframe.JobsStatus == "cursor | -";
                             ToggleBypass();
                             bool bypassShown = mainframe.JobsStatus == "cursor | bypass" && Computer.Bypass && Safety.Bypass;
@@ -6611,7 +6666,7 @@ namespace CapriDesktop
                                 string[] logged = File.ReadAllLines(Brain.LogPath);
                                 int crashLines = 0;
                                 foreach (string line in logged) if (line.Contains(" | crash | ")) crashLines++;
-                                bool crashLogged = Array.Exists(logged, delegate(string line) { return line.Contains(" | crash | - | InvalidOperationException: Test crash"); }) && Array.Exists(logged, delegate(string line) { return line.Contains(" | crash | - | at CapriDesktop."); }) && crashLines >= 2 && crashLines <= 5;
+                                bool crashLogged = Array.Exists(logged, delegate(string line) { return line.Contains(" | crash | - | InvalidOperationException: Test crash"); }) && Array.Exists(logged, delegate(string line) { return line.Contains(" | crash | - | ") && line.Contains("CapriDesktop."); }) && crashLines >= 2 && crashLines <= 5;
                                 bool restartLogged = Array.Exists(logged, delegate(string line) { return line.Contains("started with fresh settings"); });
                                 if (firstStart || !marked || !crashedStart || !movedAside || !cleanStart || !crashLogged || !restartLogged) throw new Exception("Crash recovery: first " + firstStart + ", marked " + marked + ", crashed start " + crashedStart + ", moved aside " + movedAside + ", clean start " + cleanStart + ", crash logged " + crashLogged + " (" + crashLines + " lines), restart logged " + restartLogged);
                             }
@@ -6686,6 +6741,22 @@ namespace CapriDesktop
                                 chatting = discordChattingWas;
                                 hidden = discordHiddenWas;
                                 if (discordIdle != "Hanging out" || discordDance != "Dancing to music" || discordAsleep != "Asleep" || discordCall != "Voice chatting") throw new Exception("Her Discord states were wrong: " + discordIdle + ", " + discordDance + ", " + discordAsleep + ", " + discordCall);
+                                // Check Russian localisation
+                                string languageWas = Brain.Language;
+                                string prefLanguageWas = preferences.Language;
+                                Brain.Language = "ru";
+                                preferences.Language = "ru";
+                                job = null; speech = null; chatting = hidden = false; clip = idle;
+                                string discordIdleRu = Doing;
+                                clip = dance;
+                                string discordDanceRu = Doing;
+                                clip = sleep;
+                                string discordAsleepRu = Doing;
+                                chatting = true;
+                                string discordCallRu = Doing;
+                                clip = discordClipWas; job = discordJobWas; speech = discordSpeechWas; chatting = discordChattingWas; hidden = discordHiddenWas;
+                                Brain.Language = languageWas; preferences.Language = prefLanguageWas;
+                                if (discordIdleRu != "Бездельничает" || discordDanceRu != "Танцует под музыку" || discordAsleepRu != "Спит" || discordCallRu != "Голосовой чат") throw new Exception("Her Discord Russian states were wrong: " + discordIdleRu + ", " + discordDanceRu + ", " + discordAsleepRu + ", " + discordCallRu);
                                 bool discordOffWas = preferences.NoDiscord;
                                 preferences.NoDiscord = false;
                                 mainframe.Sync();
@@ -6730,6 +6801,30 @@ namespace CapriDesktop
                             File.WriteAllText(hashed, "capri");
                             if (Engine.Hash(hashed) != "56616ae0a91285159d0198d176ab3dae37996b5f1f4cb81d7d45f2aa99bdf565") throw new Exception("Download checksum is wrong.");
                             File.Delete(hashed);
+                            System.Collections.Generic.List<string> fetchAsked = new System.Collections.Generic.List<string>();
+                            System.Net.Sockets.TcpListener fetchFake;
+                            string fetchUrl = FakeServer(new[] { "capri", "capri", "capri" }, fetchAsked, out fetchFake);
+                            string integrityValidPath = Path.Combine(output, "fetch-valid.txt");
+                            string integrityHashPath = Path.Combine(output, "fetch-bad-hash.txt");
+                            string integritySizePath = Path.Combine(output, "fetch-bad-size.txt");
+                            try
+                            {
+                                Engine.Fetch(fetchUrl, integrityValidPath, 5, "56616ae0a91285159d0198d176ab3dae37996b5f1f4cb81d7d45f2aa99bdf565", "valid test", delegate { }, delegate { return false; });
+                                File.WriteAllText(integrityHashPath, "keep hash");
+                                File.WriteAllText(integritySizePath, "keep size");
+                                bool hashStopped = false, sizeStopped = false;
+                                try { Engine.Fetch(fetchUrl, integrityHashPath, 5, new string('0', 64), "bad hash", delegate { }, delegate { return false; }); }
+                                catch (IOException) { hashStopped = true; }
+                                try { Engine.Fetch(fetchUrl, integritySizePath, 4, "56616ae0a91285159d0198d176ab3dae37996b5f1f4cb81d7d45f2aa99bdf565", "bad size", delegate { }, delegate { return false; }); }
+                                catch (IOException) { sizeStopped = true; }
+                                if (File.ReadAllText(integrityValidPath) != "capri" || !hashStopped || !sizeStopped || File.ReadAllText(integrityHashPath) != "keep hash" || File.ReadAllText(integritySizePath) != "keep size" || File.Exists(integrityHashPath + ".part") || File.Exists(integritySizePath + ".part")) throw new Exception("A damaged download replaced a valid file or was not rejected.");
+                            }
+                            finally
+                            {
+                                fetchFake.Stop();
+                                foreach (string path in new[] { integrityValidPath, integrityHashPath, integritySizePath }) { if (File.Exists(path)) File.Delete(path); if (File.Exists(path + ".part")) File.Delete(path + ".part"); }
+                            }
+                            checks.Add("PASS download integrity: valid content installs, wrong size and SHA-256 are rejected, and damaged downloads preserve existing files");
                             foreach (Pick option in Engine.Picks) if (!option.Url.StartsWith("https://huggingface.co/", StringComparison.Ordinal) || option.Url.IndexOf("/resolve/main/", StringComparison.Ordinal) >= 0 || option.Sha256.Length != 64 || option.Size < 500000000) throw new Exception("Model download is not pinned: " + option.Name);
                             if (engine.Installed() != null) throw new Exception("Test data already has a brain.");
                             checks.Add("PASS brain setup: this PC reads " + here.Describe() + ", hardware fit, pinned downloads, checksum");
@@ -6892,7 +6987,10 @@ namespace CapriDesktop
                                 if (paused != "Paused Spotify." || resumed != "Spotify is playing again." || blind != "Pressed pause." || !pauseWords) throw new Exception("Pause and resume told the wrong state: " + paused + " / " + resumed + " / " + blind);
                                 tapped.RemoveRange(6, tapped.Count - 6);
                                 if (Hands.Address("javascript:alert(1)", null) != null || Hands.Address("user@evil.com", null) != null || Hands.Address("", null) != null || Hands.Address("spotify", "lofi") != "https://open.spotify.com/search/lofi") throw new Exception("Website addresses were not checked.");
+                                if (Hands.Address("HTTPS://Example.com/Docs/ReadMe?Token=AbC", null) != "https://example.com/Docs/ReadMe?Token=AbC") throw new Exception("Website normalization changed the case-sensitive path or query.");
+                                checks.Add("PASS harness basics: app and website launches, media keys and URL validation");
                                 fakeBrain.Start();
+                                File.WriteAllText(Path.Combine(output, "brain-http.log"), "");
                                 string[] brainReplies =
                                 {
                                     "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"open_app\",\"arguments\":{\"name\":\"Spotify\"}}}]}}",
@@ -6928,12 +7026,15 @@ namespace CapriDesktop
                                                     System.Text.RegularExpressions.Match length = System.Text.RegularExpressions.Regex.Match(text, @"Content-Length:\s*(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                                                     if (got.Length >= end + 4 + (length.Success ? int.Parse(length.Groups[1].Value) : 0)) break;
                                                 }
-                                                lock (brainAsked) brainAsked.Add(text);
+                                                int requestNumber;
+                                                lock (brainAsked) { brainAsked.Add(text); requestNumber = brainAsked.Count; }
+                                                File.AppendAllText(Path.Combine(output, "brain-http.log"), "request " + requestNumber + Environment.NewLine);
                                                 int split = replyText.IndexOf("\r\n\r\n", StringComparison.Ordinal);
                                                 byte[] answer = System.Text.Encoding.UTF8.GetBytes(replyText.Substring(split + 4));
                                                 byte[] head = System.Text.Encoding.ASCII.GetBytes(replyText.Substring(0, split) + "\r\nContent-Length: " + answer.Length + "\r\nConnection: close\r\n\r\n");
                                                 stream.Write(head, 0, head.Length);
                                                 stream.Write(answer, 0, answer.Length);
+                                                File.AppendAllText(Path.Combine(output, "brain-http.log"), "response " + requestNumber + Environment.NewLine);
                                             }
                                     }
                                     catch (Exception) { }
@@ -6943,11 +7044,21 @@ namespace CapriDesktop
                                 handy.Model = "gemma4:e4b";
                                 handy.Act = Hands.Do;
                                 string opened = handy.Ask("get spotify going");
+                                if (opened != "Spotify's up. Try not to play anything corpo.") throw new Exception("Brain tool round trip failed: " + opened);
+                                checks.Add("PASS brain native tool round trip");
                                 handy.Model = "gemma3:1b";
                                 string plain = handy.Ask("open my notes thing");
                                 string again = handy.Ask("still there?");
+                                if (plain != "No notes app here, choom." || again != "Still here.") throw new Exception("Brain fallback or plain chat failed: " + plain + " / " + again);
+                                checks.Add("PASS brain fallback and plain chat");
                                 string textTool = handy.Ask("search YouTube for parkour");
+                                if (textTool != "Found parkour videos.") throw new Exception("Brain text tool failed: " + textTool);
+                                checks.Add("PASS brain text tool round trip");
                                 string credited = handy.Ask("open spotify");
+                                Brain.Log("smoke trace", -1, "credited returned: " + credited);
+                                if (credited != "Opened Spotify.") throw new Exception("Brain direct action failed: " + credited);
+                                checks.Add("PASS brain direct action result");
+                                Brain.Log("smoke trace", -1, "credited recorded");
                                 string[] brainSent;
                                 lock (brainAsked) brainSent = brainAsked.ToArray();
                                 if (opened != "Spotify's up. Try not to play anything corpo." || plain != "No notes app here, choom." || again != "Still here." || textTool != "Found parkour videos.") throw new Exception("Brain tool replies were wrong: " + opened + " / " + plain + " / " + again + " / " + textTool);
@@ -7095,6 +7206,9 @@ namespace CapriDesktop
                                 try
                                 {
                                     Hands.Power = delegate(string action, int seconds) { powerLog.Add(action + " " + seconds); return true; };
+                                    string missingPower = Hands.Do("power", new ToolArguments());
+                                    string unknownPower = Hands.Do("power", new ToolArguments { Action = "explode" });
+                                    if (missingPower != "That power action isn't allowed." || unknownPower != missingPower || powerLog.Count != 0) throw new Exception("An invalid power action reached the operating system.");
                                     string shutting = Hands.Do("power", new ToolArguments { Action = "shut_down" });
                                     bool cancelHeard = Hands.Heard("wait no", out shortTool, out shortArgs) && shortTool == "power" && shortArgs.Action == "cancel";
                                     string cancelled = Hands.Do("power", new ToolArguments { Action = "cancel" });
@@ -7111,7 +7225,7 @@ namespace CapriDesktop
                                         throw new Exception("Power went wrong: " + shutting + " / " + cancelled + " / " + timed + " / " + locked + " / " + nothing + " / " + broken + " / " + string.Join(",", powerLog.ToArray()));
                                 }
                                 finally { Hands.Power = powerWas; }
-                                checks.Add("PASS power: turn off, restart, sleep, lock and sign out their PC straight away without asking, timed shutdowns, \"wait no\" right after cancels, and chat about shutting down doesn't");
+                                checks.Add("PASS power: valid actions and timed shutdowns work, invalid or missing actions never reach the OS, \"wait no\" cancels, and chat about shutting down doesn't");
                                 Func<Sight> oldLook = Computer.Look;
                                 Func<string, ToolArguments, Sight, string> oldAct = Computer.Act;
                                 Func<IntPtr> oldFront = Computer.Front;
@@ -9726,8 +9840,8 @@ namespace CapriDesktop
                             if (!earsWaitOnVoice || !fetchedEars.Ready || File.Exists(earsFolder + ".tar.bz2") || Directory.Exists(earsFolder + ".new") || !earsSteps.Contains("Checking her ears") || !earsSteps.Contains("Unpacking her ears")) throw new Exception("Her ears pack did not install: " + string.Join(", ", earsSteps.ToArray()));
                             if (!englishFirst || !europeanApart || !europeanIn || !turkishNone) throw new Exception("Her ears didn't pick the pack for the language: English " + englishFirst + ", European apart " + europeanApart + ", European in " + europeanIn + ", Turkish none " + turkishNone);
                             Directory.Delete(earsRoot, true);
-                            if (LocalEars.PackSize != 482468385 || LocalEars.PackSha.Length != 64 || !LocalEars.PackUrl.StartsWith("https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/", StringComparison.Ordinal)) throw new Exception("Her ears point at the wrong download.");
-                            if (LocalEars.EuropeanSize != 487170055 || LocalEars.EuropeanSha != "5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf" || LocalEars.EuropeanUrl != "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/" + europeanInside + ".tar.bz2") throw new Exception("Her European ears point at the wrong download.");
+                            if (LocalEars.PackSize != 482440461 || LocalEars.PackSha.Length != 64 || !LocalEars.PackUrl.StartsWith("https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/", StringComparison.Ordinal)) throw new Exception("Her ears point at the wrong download.");
+                            if (LocalEars.EuropeanSize != 487211443 || LocalEars.EuropeanSha != "1495e91b59d7fc53ddca91f3431758ec99f8fa253fdb0e1e851be0f72b14b0f9" || LocalEars.EuropeanUrl != "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/" + europeanInside + ".tar.bz2") throw new Exception("Her European ears point at the wrong download.");
                             bool spokenRight = LocalEars.Spoken("en", "en") == "en" && LocalEars.Spoken("en", "ES") == "es" && LocalEars.Spoken("es", "en") == "es" && LocalEars.Spoken("tr", "en") == "tr" && LocalEars.Spoken("en", "ja") == "ja" && LocalEars.Spoken("en", "") == "en";
                             LocalEars sorting = new LocalEars(Path.GetDirectoryName(settingsPath));
                             string europeanFor = "", noneFor = "";
@@ -11144,7 +11258,12 @@ namespace CapriDesktop
                         if (backdrop != null) backdrop.Close();
                         Close();
                     }
-                    finally { stepping = false; }
+                    finally
+                    {
+                        // Keep completed checks when a hang stops the run before smoke-test.txt can be written.
+                        File.WriteAllText(Path.Combine(output, "smoke-progress.txt"), "step " + step + Environment.NewLine + string.Join(Environment.NewLine, checks.ToArray()));
+                        stepping = false;
+                    }
                 };
                 test.Start();
             };

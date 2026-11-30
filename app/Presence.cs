@@ -14,7 +14,7 @@ namespace CapriDesktop
     internal sealed class Presence : IDisposable
     {
         // The Discord application's id. Empty keeps her off Discord.
-        internal static string AppId = "";
+        internal static string AppId = "1577022442726228139";
         internal static string PipeName = "discord-ipc-";
         internal const string Picture = "capri";
         private const int Wait = 5000;
@@ -271,7 +271,7 @@ namespace CapriDesktop
         [DataMember(Name = "details")] public string Details;
         [DataMember(Name = "timestamps")] public DiscordTimes Times;
         [DataMember(Name = "assets")] public DiscordAssets Assets;
-        [DataMember(Name = "buttons")] public DiscordButton[] Buttons;
+        [DataMember(Name = "buttons", EmitDefaultValue = false)] public DiscordButton[] Buttons;
     }
 
     [DataContract]

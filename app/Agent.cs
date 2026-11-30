@@ -281,7 +281,9 @@ namespace CapriDesktop
                 Func<string, ToolArguments, string> act = Act;
                 ThreadPool.QueueUserWorkItem(delegate
                 {
-                    string result = act == null ? "Her tools are off." : act(call.Name, call.Arguments);
+                    string result;
+                    if (!Hands.Valid(call.Name, call.Arguments)) result = "That tool call isn't allowed.";
+                    else result = act == null ? "Her tools are off." : act(call.Name, call.Arguments);
                     Send("{\"type\":\"client_tool_result\",\"tool_call_id\":" + Voice.Quote(call.Id) + ",\"result\":" + Voice.Quote(result) + ",\"is_error\":false}");
                 });
             }

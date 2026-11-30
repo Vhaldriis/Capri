@@ -92,7 +92,7 @@ namespace CapriSetup
                 }
             }
             Directory.CreateDirectory(destination);
-            string version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
+            string version = System.Diagnostics.FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).FileVersion;
             File.WriteAllText(marker, "Capri desktop companion " + version);
             string target = Path.Combine(destination, "Capri.exe");
             string temporary = target + ".new";
