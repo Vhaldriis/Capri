@@ -7457,7 +7457,7 @@ namespace CapriDesktop
                                         Computer.SecretFocus = delegate { return false; };
                                         Computer.Look = delegate { return loginSight; };
                                         Computer.Front = delegate { return new IntPtr(7); };
-                                        Computer.Act = delegate(string name, ToolArguments a, Sight s) { return name == "type" ? "Typed " + Voice.Quote(a.Text) + "." : "Did it."; };
+                                        Computer.Act = delegate(string name, ToolArguments a, Sight s) { return name == "type" ? Companion.T("Напечатал " + Voice.Quote(a.Text) + ".", "Typed " + Voice.Quote(a.Text) + ".") : Companion.T("Сделано.", "Did it."); };
                                         string[] loginScript = { "type{\"target\": \"1\", \"text\": \"hunter2!!\"}", "done{\"text\": \"Logged you in with hunter2!!.\"}" };
                                         int loginLine = 0;
                                         Job login = new Job("log me in with my password hunter2!!");
@@ -7549,7 +7549,7 @@ namespace CapriDesktop
                                         return driveName == "triple_click" ? "Couldn't click there." : "Done.";
                                     };
                                     System.Collections.Generic.List<string> driveOpened = new System.Collections.Generic.List<string>();
-                                    Computer.Act = delegate(string driveName, ToolArguments driveArgs, Sight driveSight) { driveOpened.Add(driveName + ":" + driveArgs.Name); return "Opened " + driveArgs.Name + "."; };
+                                    Computer.Act = delegate(string driveName, ToolArguments driveArgs, Sight driveSight) { driveOpened.Add(driveName + ":" + driveArgs.Name); return Companion.T("Открыл " + driveArgs.Name + ".", "Opened " + driveArgs.Name + "."); };
                                     System.Collections.Generic.List<string> driven = new System.Collections.Generic.List<string>();
                                     string driveSystem = null, driveTools = null;
                                     string[] driveScript = null;
@@ -8275,7 +8275,7 @@ namespace CapriDesktop
                                         int acted = 0;
                                         Brain split = new Brain();
                                         split.Model = "split-test";
-                                        split.Act = delegate(string name, ToolArguments args) { acted++; return "Opened Spotify."; };
+                                        split.Act = delegate(string name, ToolArguments args) { acted++; return Companion.T("Открыл Spotify.", "Opened Spotify."); };
                                         if (split.Ask("search YouTube for combos") != "What game?") throw new Exception("The chat sentinel became the reply.");
                                         Brain idleBrain = new Brain();
                                         idleBrain.Model = "split-test";
@@ -8318,7 +8318,7 @@ namespace CapriDesktop
                                         System.Collections.Generic.List<string> manyOpened = new System.Collections.Generic.List<string>();
                                         Brain many = new Brain();
                                         many.Model = "many-test";
-                                        many.Act = delegate(string name, ToolArguments args) { manyOpened.Add(args.Name); return "Opened " + args.Name + "."; };
+                                        many.Act = delegate(string name, ToolArguments args) { manyOpened.Add(args.Name); return Companion.T("Открыл " + args.Name + ".", "Opened " + args.Name + "."); };
                                         string manyReply = many.Ask("open discord, spotify, steam, roblox and my homework folder");
                                         if (manyReply != "Opened all five." || string.Join(",", manyOpened.ToArray()) != "Discord,Spotify,Steam,Roblox,Blender") throw new Exception("Her brain didn't run all five calls: " + manyReply + " / " + string.Join(",", manyOpened.ToArray()));
                                     }
@@ -8337,7 +8337,7 @@ namespace CapriDesktop
                                         Brain follow = new Brain();
                                         follow.Model = "follow-test";
                                         string chosen = null;
-                                        follow.Act = delegate(string name, ToolArguments args) { chosen = args.Name; return "Opened Minecraft: Java Edition."; };
+                                        follow.Act = delegate(string name, ToolArguments args) { chosen = args.Name; return Companion.T("Открыл Minecraft: Java Edition.", "Opened Minecraft: Java Edition."); };
                                         follow.Remember("old chat", "Old persona line.");
                                         follow.Remember("open minecraft", "Minecraft Launcher or Minecraft: Java Edition. Which one?");
                                         if (follow.Ask("the second one") != "Java's up." || chosen != "Minecraft: Java Edition") throw new Exception("A choice did not reach its tool.");
@@ -8773,7 +8773,7 @@ namespace CapriDesktop
                                     failed.Remote = new Cloud("sk-test", "gpt-5-mini");
                                     failed.Model = failed.Remote.Model;
                                     failed.Act = Hands.Do;
-                                    if (failed.Ask("open spotify") != "Opened Spotify.") throw new Exception("A failed phrase hid a completed action.");
+                                    if (failed.Ask("open spotify") != Companion.T("Открыл Spotify.", "Opened Spotify.")) throw new Exception("A failed phrase hid a completed action.");
                                     string problem = null;
                                     try { failed.Ask("hey"); }
                                     catch (BrainException error) { if (!error.Told) throw; problem = error.Message; }
@@ -10015,9 +10015,9 @@ namespace CapriDesktop
                                 Think = delegate(string filterAsk) { DoTool("open_website", new ToolArguments { Site = "youtube", Search = "sex on fire" }); return "Sex on Fire is up, choom!"; };
                                 afterBypass = heardBack("play sex on fire on youtube");
                                 Safety.Bypass = Computer.Bypass = false;
-                                Think = delegate(string filterAsk) { DoTool("open_website", new ToolArguments { Site = "youtube", Search = "kings of leon" }); return "Hell yeah, this one slaps like shit."; };
+                                Think = delegate(string filterAsk) { DoTool("open_website", new ToolArguments { Site = "youtube", Search = "kings of leon" }); return Companion.T("Чёрт, это шлёт.", "Hell yeah, this one slaps like shit."); };
                                 afterSwear = heardBack("put on some kings of leon");
-                                Think = delegate(string filterAsk) { return "Typed hunter2!! into the password box."; };
+                                Think = delegate(string filterAsk) { return Companion.T("Напечатал hunter2!! в поле пароля.", "Typed hunter2!! into the password box."); };
                                 maskedReply = heardBack("what did you type?");
                             }
                             finally
@@ -10155,8 +10155,8 @@ namespace CapriDesktop
                             string freeRows = mainframe.VoiceTierStatus;
                             int freeCapri = mainframe.CapriRowTop;
                             string freeOverlap = mainframe.Overlap();
-                            Answer(++asking, "Typed only.", TalkState.Talking);
-                            bool elevenSilent = !talked && reply == "Typed only." && mouths == null;
+                            Answer(++asking, Companion.T("Напечатал только.", "Typed only."), TalkState.Talking);
+                            bool elevenSilent = !talked && reply == Companion.T("Напечатал только.", "Typed only.") && mouths == null;
                             ToggleChat();
                             bool chatFree = chatting && local;
                             StopChat();
@@ -10807,9 +10807,9 @@ namespace CapriDesktop
                             Transcribe(earLine, oldTicket, oldRequest);
                             if (!transcribing || heard == "stale words") throw new Exception("An old local session changed the new session.");
                             int currentRequest = asking;
-                            Begin(++asking, "A newer typed reply.", TalkState.Talking, null);
+                            Begin(++asking, Companion.T("Новый набранный ответ.", "A newer typed reply."), TalkState.Talking, null);
                             HeardLocally(chatTicket, currentRequest, "late words", null);
-                            if (transcribing || reply != "A newer typed reply." || heard == "late words") throw new Exception("A late transcript replaced a newer typed turn.");
+                            if (transcribing || reply != Companion.T("Новый набранный ответ.", "A newer typed reply.") || heard == "late words") throw new Exception("A late transcript replaced a newer typed turn.");
                             int queuedRequest = asking;
                             transcribing = true;
                             Begin(++asking, "Typed before transcription started.", TalkState.Talking, null);

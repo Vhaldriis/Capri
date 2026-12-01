@@ -657,7 +657,7 @@ namespace CapriDesktop
                     try { Tapped(pressAt); Press(name == "right_click" ? "right" : name == "middle_click" ? "middle" : "left", name == "double_click" ? 2 : name == "triple_click" ? 3 : 1); }
                     finally { Hold(held, false); GiveBack(); }
                     Pause(600);
-                    return interrupted ? Why : "Clicked.";
+                    return interrupted ? Why : Companion.T("Нажал.", "Clicked.");
                 case "left_click_drag":
                     Point from;
                     if (!placed || !Spot(args.From, shown, out from)) return "Couldn't drag: it needs start_coordinate and coordinate on the screenshot.";
@@ -668,7 +668,7 @@ namespace CapriDesktop
                     try { Thread.Sleep(90); Glide(at, true); Thread.Sleep(90); Borrow(at); }
                     finally { Mouse(0x0004, 0); Thread.Sleep(40); GiveBack(); }
                     Pause(400);
-                    return interrupted ? Why : "Dragged.";
+                    return interrupted ? Why : Companion.T("Перетащил.", "Dragged.");
                 case "mouse_move":
                     if (!placed) return "Couldn't move the mouse: it needs a coordinate.";
                     Glide(at, holding);
@@ -715,13 +715,13 @@ namespace CapriDesktop
                     }
                     finally { Hold(held, false); Thread.Sleep(40); GiveBack(); }
                     Pause(400);
-                    return interrupted ? Why : "Scrolled " + way + ".";
+                    return interrupted ? Why : Companion.T("Прокрутил " + (way == "up" ? "вверх" : "вниз") + ".", "Scrolled " + way + ".");
                 case "type":
                     if (string.IsNullOrEmpty(args.Text)) return "There's nothing to type.";
                     if (!Bypass && FocusedSecret()) return "Won't type in a password box. They type passwords themselves.";
                     if (!Write(args.Text)) return "Failed to type.";
                     Pause(300);
-                    return interrupted ? Why : "Typed it.";
+                    return interrupted ? Why : Companion.T("Напечатал.", "Typed it.");
                 case "key":
                     List<string> combos = new List<string>();
                     foreach (string piece in Regex.Split((args.Text ?? "").Trim(), @"\s+"))
@@ -737,7 +737,7 @@ namespace CapriDesktop
                     for (int i = 0; i < times && !interrupted; i++)
                         foreach (string combo in combos) { if (interrupted) break; if (!Keys(combo)) return "Failed to press " + combo + "."; }
                     Pause(400);
-                    return interrupted ? Why : "Pressed " + string.Join(" ", combos.ToArray()) + (times > 1 ? " " + times + " times." : ".");
+                    return interrupted ? Why : Companion.T("Нажал " + string.Join(" ", combos.ToArray()) + (times > 1 ? " " + times + " раз." : "."), "Pressed " + string.Join(" ", combos.ToArray()) + (times > 1 ? " " + times + " times." : "."));
                 case "hold_key":
                     string chord = Combo(args.Text);
                     if (chord == null) return "There's no key called " + args.Text + ".";
@@ -927,7 +927,7 @@ namespace CapriDesktop
                 if (target == null) return "There's no number given to click.";
                 Click(target.Middle, args.Button);
                 Pause(700);
-                return interrupted ? Why : "Clicked " + target.Label + ".";
+                return interrupted ? Why : Companion.T("Нажал " + target.Label + ".", "Clicked " + target.Label + ".");
             }
             if (tool == "type")
             {
@@ -945,7 +945,7 @@ namespace CapriDesktop
                 if (!Write(args.Text)) return "Failed to type.";
                 if (args.Enter == "yes" && !interrupted) { Pause(150); if (!Keys("enter")) return "Failed to press enter."; }
                 Pause(700);
-                return interrupted ? Why : "Typed " + Voice.Quote(args.Text) + (args.Enter == "yes" ? " and pressed Enter." : ".");
+                return interrupted ? Why : Companion.T("Напечатал " + Voice.Quote(args.Text) + (args.Enter == "yes" ? " и нажал Enter." : "."), "Typed " + Voice.Quote(args.Text) + (args.Enter == "yes" ? " and pressed Enter." : "."));
             }
             if (tool == "press")
             {
@@ -955,7 +955,7 @@ namespace CapriDesktop
                 if (!Hands.Front(sight.Window)) return "Couldn't bring " + sight.Program + " to the front.";
                 if (!Keys(keys)) return "There's no key called " + args.Keys + ".";
                 Pause(600);
-                return interrupted ? Why : "Pressed " + keys + ".";
+                return interrupted ? Why : Companion.T("Нажал " + keys + ".", "Pressed " + keys + ".");
             }
             if (tool == "scroll")
             {
@@ -966,7 +966,7 @@ namespace CapriDesktop
                 try { Wheel(args.Direction == "up" ? 5 : -5); Thread.Sleep(40); }
                 finally { GiveBack(); }
                 Pause(500);
-                return interrupted ? Why : "Scrolled " + (args.Direction == "up" ? "up" : "down") + ".";
+                return interrupted ? Why : Companion.T("Прокрутил " + (args.Direction == "up" ? "вверх" : "вниз") + ".", "Scrolled " + (args.Direction == "up" ? "up" : "down") + ".");
             }
             return "There's no tool called " + tool + ".";
         }
