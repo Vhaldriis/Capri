@@ -2388,6 +2388,7 @@ namespace CapriDesktop
 
         private bool Wander()
         {
+            if (!preferences.Wander) return false;
             System.Collections.Generic.List<Ledge> spots = Spots();
             if (spots.Count == 0) return false;
             Ledge spot = spots[random.Next(spots.Count)];
@@ -2411,7 +2412,7 @@ namespace CapriDesktop
 
         private void SitHere()
         {
-            if (hidden || riding || onPanel) return;
+            if (preferences.NoSitting || hidden || riding || onPanel) return;
             Halt();
             hanging = false;
             Point hip = Hip();
