@@ -177,6 +177,24 @@
 - `app/Capri.cs:3234` — `. Нажми Esc для остановки.` / `. Esc stops me.`
 - `app/Capri.cs:3261` — `Принял. Нажми Esc для остановки.` / `On it. Esc stops me.`
 
+### 21. Исправлен баг с блужданием и сидением
+**Файл:** `app/Capri.cs`
+
+- `app/Capri.cs:2389` — `Wander()` теперь проверяет `preferences.Wander` в самом начале. Раньше проверка была только в `CheckWander()`, поэтому если Wander вызывался из любого другого места, он игнорировал настройку.
+- `app/Capri.cs:2412` — `SitHere()` теперь проверяет `preferences.NoSitting` в начале. Раньше при выключенном сидении она всё равно садилась.
+
+## Требует вашего внимания
+**Файлы:** `app/Computer.cs`, `app/Talk.cs`, `app/Capri.cs`
+
+- `app/Computer.cs:317` — `Status()` для клика: `Нажимаю "имя".` / `Clicking "name".`
+- `app/Computer.cs:318-324` — `Status()` для type, press, scroll, open_app, open_website, wait — все на русском
+- `app/Computer.cs:334-340` — `Did()` для клика, ввода, нажатия, скролла, открытия приложения/сайта, ожидания — все на русском
+- `app/Computer.cs:618-627` — `Did()` для нажатий клавиш: нажал/нажимаю, дважды нажал/нажимаю, трижды нажал/нажимаю, правой кнопкой/средней кнопкой, перетащил/перетаскиваю, напечатал/набираю, нажал/нажимаю клавишу, прокрутил/прокручиваю, подождал/жду
+- `app/Computer.cs:1406,1594` — `Show("Смотрю на экран")` / `Show("Looking at the screen")`
+- `app/Talk.cs:1812` — статус задачи: `Работаю над твоей задачей` / `working on your task.`, `Готово.` / `done.`, `Остановлено.` / `stopped.`
+- `app/Capri.cs:3234` — `. Нажми Esc для остановки.` / `. Esc stops me.`
+- `app/Capri.cs:3261` — `Принял. Нажми Esc для остановки.` / `On it. Esc stops me.`
+
 ## Требует вашего внимания
 
 1. **Discord Application ID** (`app/Presence.cs:17`) — вставьте реальный ID из [Discord Developer Portal](https://discord.com/developers/applications) вместо пустой строки.
