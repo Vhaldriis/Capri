@@ -1927,7 +1927,7 @@ namespace CapriDesktop
 
         // Translate a system response at display time. Constants stay in English for comparisons;
         // this picks the Russian version when her language is Russian.
-        private static string T(string ru, string en) { return Brain.Language != null ? ru : en; }
+        internal static string T(string ru, string en) { return Brain.Language != null ? ru : en; }
 
         // Re-applies every context-menu string in the current language. Called from SetLanguage().
         private void RefreshMenuTexts()
@@ -3231,7 +3231,7 @@ namespace CapriDesktop
             Cloud driver = brain.Remote;
             running.Drive = brain.Drives && driver.Model != blindModel ? new Func<string, string, string, ClaudeReply>(brain.Drive) : null;
             running.Blind = delegate { blindModel = driver.Model; };
-            running.Progress = delegate(string status) { Post(delegate { working = status + " Esc stops me."; UpdateTalk(clock.Elapsed.TotalSeconds); }); };
+            running.Progress = delegate(string status) { Post(delegate { working = status + T(". Нажми Esc для остановки.", ". Esc stops me."); UpdateTalk(clock.Elapsed.TotalSeconds); }); };
             running.Seen = delegate(Sight sight)
             {
                 if (sight == null || sight.Window == IntPtr.Zero) return;
@@ -3258,7 +3258,7 @@ namespace CapriDesktop
 
         private void JobOn(Job running)
         {
-            working = "On it. Esc stops me.";
+            working = T("Принял. Нажми Esc для остановки.", "On it. Esc stops me.");
             if (typer.Visible) typer.Hide();
             pointing = true;
             if (!hidden) taskPanel.Begin(running, running.Words, Screen.FromControl(this).WorkingArea);

@@ -314,14 +314,14 @@ namespace CapriDesktop
         {
             Target target = sight == null ? null : sight.Find(args.Target);
             string name = target != null && target.Name.Length > 0 ? (target.Name.Length > 28 ? target.Name.Substring(0, 25) + "..." : target.Name) : null;
-            if (tool == "click") return name != null ? "Clicking " + name + "." : "Clicking.";
-            if (tool == "type") return "Typing " + Voice.Quote((args.Text ?? "").Length > 24 ? args.Text.Substring(0, 21) + "..." : args.Text ?? "") + ".";
-            if (tool == "press") return "Pressing " + (args.Keys ?? "") + ".";
-            if (tool == "scroll") return "Scrolling " + (args.Direction ?? "down") + ".";
-            if (tool == "open_app") return "Opening " + (args.Name ?? "it") + ".";
-            if (tool == "open_website") return "Opening " + (args.Site ?? "it") + ".";
-            if (tool == "wait") return "Waiting for it to load.";
-            return "Working.";
+            if (tool == "click") return name != null ? Companion.T("Нажимаю " + name + ".", "Clicking " + name + ".") : Companion.T("Нажимаю.", "Clicking.");
+            if (tool == "type") return Companion.T("Набираю " + Voice.Quote((args.Text ?? "").Length > 24 ? args.Text.Substring(0, 21) + "..." : args.Text ?? "") + ".", "Typing " + Voice.Quote((args.Text ?? "").Length > 24 ? args.Text.Substring(0, 21) + "..." : args.Text ?? "") + ".");
+            if (tool == "press") return Companion.T("Нажимаю " + (args.Keys ?? "") + ".", "Pressing " + (args.Keys ?? "") + ".");
+            if (tool == "scroll") return Companion.T("Прокручиваю " + (args.Direction ?? "вниз") + ".", "Scrolling " + (args.Direction ?? "down") + ".");
+            if (tool == "open_app") return Companion.T("Открываю " + (args.Name ?? "это") + ".", "Opening " + (args.Name ?? "it") + ".");
+            if (tool == "open_website") return Companion.T("Открываю " + (args.Site ?? "это") + ".", "Opening " + (args.Site ?? "it") + ".");
+            if (tool == "wait") return Companion.T("Жду загрузки.", "Waiting for it to load.");
+            return Companion.T("Работаю.", "Working.");
         }
 
         internal static bool Failed(string result) { return Regex.IsMatch(result ?? "", @"^(There's no|That didn't work|Couldn't|No app called|More than one|Which app|That isn't|Not opening|Won't)"); }
@@ -331,13 +331,13 @@ namespace CapriDesktop
             Target target = sight == null ? null : sight.Find(args.Target);
             string name = target != null && target.Name.Length > 0 ? (target.Name.Length > 28 ? target.Name.Substring(0, 25) + "..." : target.Name) : null;
             string text = (args.Text ?? "").Length > 32 ? args.Text.Substring(0, 29) + "..." : args.Text ?? "";
-            if (tool == "click") return (args.Button == "double" ? "Double-clicked" : args.Button == "right" ? "Right-clicked" : "Clicked") + (name != null ? " " + name : "");
-            if (tool == "type") return "Typed " + Voice.Quote(text) + (args.Enter == "yes" ? " and pressed Enter" : "");
-            if (tool == "press") return "Pressed " + (args.Keys ?? "");
-            if (tool == "scroll") return "Scrolled " + (args.Direction == "up" ? "up" : "down");
-            if (tool == "open_app") return "Opened " + (args.Name ?? "the app");
-            if (tool == "open_website") return "Opened " + (args.Site ?? "the site") + (string.IsNullOrEmpty(args.Search) ? "" : " and searched " + Voice.Quote(args.Search));
-            if (tool == "wait") return "Waited for it to load";
+            if (tool == "click") return Companion.T((args.Button == "double" ? "Дважды нажал " : args.Button == "right" ? "Нажал правой кнопкой " : "Нажал ") + (name != null ? name : ""), (args.Button == "double" ? "Double-clicked" : args.Button == "right" ? "Right-clicked" : "Clicked") + (name != null ? " " + name : ""));
+            if (tool == "type") return Companion.T("Напечатал " + Voice.Quote(text) + (args.Enter == "yes" ? " и нажал Enter" : ""), "Typed " + Voice.Quote(text) + (args.Enter == "yes" ? " and pressed Enter" : ""));
+            if (tool == "press") return Companion.T("Нажал " + (args.Keys ?? ""), "Pressed " + (args.Keys ?? ""));
+            if (tool == "scroll") return Companion.T("Прокрутил " + (args.Direction == "up" ? "вверх" : "вниз"), "Scrolled " + (args.Direction == "up" ? "up" : "down"));
+            if (tool == "open_app") return Companion.T("Открыл " + (args.Name ?? "приложение"), "Opened " + (args.Name ?? "the app"));
+            if (tool == "open_website") return Companion.T("Открыл " + (args.Site ?? "сайт") + (string.IsNullOrEmpty(args.Search) ? "" : " и нашел " + Voice.Quote(args.Search)), "Opened " + (args.Site ?? "the site") + (string.IsNullOrEmpty(args.Search) ? "" : " and searched " + Voice.Quote(args.Search)));
+            if (tool == "wait") return Companion.T("Подождал загрузки", "Waited for it to load");
             return Status(tool, args, sight).TrimEnd('.');
         }
 
@@ -615,16 +615,16 @@ namespace CapriDesktop
             if (text.Length > 32) text = text.Substring(0, 29) + "...";
             switch (name)
             {
-                case "left_click": return (past ? "Clicked" : "Clicking") + what;
-                case "double_click": return (past ? "Double-clicked" : "Double-clicking") + what;
-                case "triple_click": return (past ? "Triple-clicked" : "Triple-clicking") + what;
-                case "right_click": return (past ? "Right-clicked" : "Right-clicking") + what;
-                case "middle_click": return (past ? "Middle-clicked" : "Middle-clicking") + what;
-                case "left_click_drag": return past ? "Dragged" : "Dragging";
-                case "type": return (past ? "Typed " : "Typing ") + Voice.Quote(text) + ((args.Text ?? "").TrimEnd(' ').EndsWith("\n", StringComparison.Ordinal) ? (past ? " and pressed Enter" : " and pressing Enter") : "");
-                case "key": case "hold_key": return (past ? "Pressed " : "Pressing ") + (Combo(args.Text) ?? text);
-                case "scroll": return (past ? "Scrolled " : "Scrolling ") + (args.Way ?? "down");
-                case "wait": return past ? "Waited" : "Waiting";
+                case "left_click": return Companion.T((past ? "Нажал " : "Нажимаю ") + what, (past ? "Clicked" : "Clicking") + what);
+                case "double_click": return Companion.T((past ? "Дважды нажал " : "Дважды нажимаю ") + what, (past ? "Double-clicked" : "Double-clicking") + what);
+                case "triple_click": return Companion.T((past ? "Трижды нажал " : "Трижды нажимаю ") + what, (past ? "Triple-clicked" : "Triple-clicking") + what);
+                case "right_click": return Companion.T((past ? "Нажал правой кнопкой " : "Нажимаю правой кнопкой ") + what, (past ? "Right-clicked" : "Right-clicking") + what);
+                case "middle_click": return Companion.T((past ? "Нажал средней кнопкой " : "Нажимаю средней кнопкой ") + what, (past ? "Middle-clicked" : "Middle-clicking") + what);
+                case "left_click_drag": return Companion.T(past ? "Перетащил" : "Перетаскиваю", past ? "Dragged" : "Dragging");
+                case "type": return Companion.T((past ? "Напечатал " : "Набираю ") + Voice.Quote(text) + ((args.Text ?? "").TrimEnd(' ').EndsWith("\n", StringComparison.Ordinal) ? (past ? " и нажал Enter" : " и нажимаю Enter") : ""), (past ? "Typed " : "Typing ") + Voice.Quote(text) + ((args.Text ?? "").TrimEnd(' ').EndsWith("\n", StringComparison.Ordinal) ? (past ? " and pressed Enter" : " and pressing Enter") : ""));
+                case "key": case "hold_key": return Companion.T((past ? "Нажал " : "Нажимаю ") + (Combo(args.Text) ?? text), (past ? "Pressed " : "Pressing ") + (Combo(args.Text) ?? text));
+                case "scroll": return Companion.T((past ? "Прокрутил " : "Прокручиваю ") + (args.Way ?? "вниз"), (past ? "Scrolled " : "Scrolling ") + (args.Way ?? "down"));
+                case "wait": return Companion.T(past ? "Подождал" : "Жду", past ? "Waited" : "Waiting");
             }
             return null;
         }
@@ -1403,7 +1403,7 @@ namespace CapriDesktop
             while (true)
             {
                 if (Computer.Interrupted) return End("stopped", Computer.Why);
-                Show("Looking at the screen");
+                Show(Companion.T("Смотрю на экран", "Looking at the screen"));
                 Sight sight = Computer.Look();
                 Action<Sight> seen = Seen;
                 if (seen != null) seen(sight);

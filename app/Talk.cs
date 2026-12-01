@@ -1809,7 +1809,7 @@ namespace CapriDesktop
 
         internal static Bitmap Frame(string task, IList<JobStep> steps, string busy, string outcome, string ending, bool caret, double fade, float s)
         {
-            string status = Speaker + (outcome == null ? "working on your task." : ending.Length > 0 ? ending : outcome == "done" ? "done." : "stopped.");
+            string status = Speaker + (outcome == null ? Companion.T("Работаю над твоей задачей", "working on your task.") : ending.Length > 0 ? ending : outcome == "done" ? Companion.T("Готово.", "done.") : Companion.T("Остановлено.", "stopped."));
             System.Text.StringBuilder every = new System.Text.StringBuilder(task + status + busy);
             foreach (JobStep step in steps) every.Append(step.Label);
             using (Font text = Look.Mono(14 * s, FontStyle.Regular, GraphicsUnit.Pixel, every.ToString()))
