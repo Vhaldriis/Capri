@@ -338,7 +338,7 @@ namespace CapriDesktop
 
         internal static string Pulled(string result)
         {
-            if ((result ?? "").StartsWith("Opened your own website", StringComparison.Ordinal)) return "Here's my site, choom. That's where people download me.";
+            if ((result ?? "").StartsWith("Opened your own website", StringComparison.Ordinal)) return Companion.T("Вот мой сайт, чум. Заходи за ним.", "Here's my site, choom. That's where people download me.");
             // Power lines go out as they are: no second brain call while the shutdown counts down.
             if (Regex.IsMatch(result ?? "", @"^(Shutting your PC down|Restarting your PC|Signing you out|Putting your PC to sleep|Lock(ed|ing) your PC|Cancelled it\.)")) return result;
             Match searched = Regex.Match(result ?? "", @"^Searched google\.com for (.+)\.$");
@@ -755,7 +755,7 @@ namespace CapriDesktop
             InstalledApp chosen = found[0];
             foreach (InstalledApp app in found) if (AppName(app).Length < AppName(chosen).Length) chosen = app;
             Run(chosen.Id);
-            return "Opened " + (AppName(chosen) == "spotify" ? "Spotify" : chosen.Name) + ".";
+            return Companion.T("Открыл " + (AppName(chosen) == "spotify" ? "Spotify" : chosen.Name) + ".", "Opened " + (AppName(chosen) == "spotify" ? "Spotify" : chosen.Name) + ".");
         }
 
         internal static List<InstalledApp> Match(List<InstalledApp> apps, string wanted)
@@ -876,7 +876,7 @@ namespace CapriDesktop
             Run(address);
             string host = new Uri(address).Host;
             if (host.StartsWith("www.", StringComparison.Ordinal)) host = host.Substring(4);
-            return string.IsNullOrWhiteSpace(search) ? "Opened " + host + "." : "Searched " + host + " for " + search.Trim() + ".";
+            return string.IsNullOrWhiteSpace(search) ? Companion.T("Открыл " + host + ".", "Opened " + host + ".") : Companion.T("Поиск " + host + " для " + search.Trim() + ".", "Searched " + host + " for " + search.Trim() + ".");
         }
 
         internal static string Address(string site, string search)
