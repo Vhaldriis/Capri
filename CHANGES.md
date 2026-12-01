@@ -195,6 +195,26 @@
 - `app/Capri.cs:3234` — `. Нажми Esc для остановки.` / `. Esc stops me.`
 - `app/Capri.cs:3261` — `Принял. Нажми Esc для остановки.` / `On it. Esc stops me.`
 
+### 21. Все оставшиеся строки действий локализованы на русский
+**Файлы:** `app/Computer.cs`, `app/Hands.cs`, `app/Capri.cs`
+
+- `app/Computer.cs:317-324` — `Status()` для всех действий: клик, тип, пресс, скролл, открыть_app, открыть_website, wait — все на русском
+- `app/Computer.cs:334-340` — `Did()` для всех завершённых действий: клик, тип, нажатие клавиши, скролл, открыть_app, открыть_website, wait — все на русском
+- `app/Computer.cs:618-627` — `Did()` для нажатий клавиш: нажал/нажимаю, дважды нажал/нажимаю, трижды нажал/нажимаю, правой кнопкой/средней кнопкой, перетащил/перетаскиваю, напечатал/набираю, нажал/нажимаю клавишу, прокрутил/прокручиваю, подождал/жду
+- `app/Computer.cs:650, 699, 720, 731, 735, 743, 755, 922, 924, 927, 934, 953, 956, 971` — все сообщения об ошибках и статусах в `Do()`, `DoTool()`, `DoAction()`: «Нечего печатать», «Такой клавиши нет», «Нечего нажимать», «Нет окна приложения», «Нет номера на экране», «Нет номера для клика», «Нет такого инструмента» — все на русском
+- `app/Hands.cs:758` — открытие приложения: `Открыл «имя приложения».` / `Opened "app name".`
+- `app/Hands.cs:879` — открытие сайта: `Открыл «хост».` / `Opened "host".`
+- `app/Hands.cs:1056` — ошибка Discord: `Открыл Discord, но его окно не появилось. Попробуй ещё раз.` / `Opened Discord, but its window didn't show up in time. Ask again in a sec.`
+- `app/Capri.cs:7460` — `Напечатал "текст".` / `Typed "text".`
+- `app/Capri.cs:7552` — `Открыл «имя приложения».` / `Opened "app name".`
+- `app/Capri.cs:8278` — `Открыл Spotify.` / `Opened Spotify.`
+- `app/Capri.cs:8321` — `Открыл «имя приложения».` / `Opened "app name".`
+- `app/Capri.cs:8340` — `Открыл Minecraft: Java Edition.` / `Opened Minecraft: Java Edition.`
+- `app/Capri.cs:8776` — проверка в тесте: `Открыл Spotify.` / `Opened Spotify.`
+- `app/Capri.cs:10020` — `Напечатал hunter2!! в поле пароля.` / `Typed hunter2!! into the password box.`
+- `app/Capri.cs:10158` — `Напечатал только.` / `Typed only.`
+- `app/Capri.cs:10812` — `Новый набранный ответ.` / `A newer typed reply.`
+
 ## Требует вашего внимания
 
 1. **Discord Application ID** (`app/Presence.cs:17`) — вставьте реальный ID из [Discord Developer Portal](https://discord.com/developers/applications) вместо пустой строки.

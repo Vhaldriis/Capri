@@ -1053,7 +1053,7 @@ namespace CapriDesktop
                 string opened = OpenApp("Discord");
                 if (!opened.StartsWith("Opened", StringComparison.Ordinal)) return "Discord isn't open, so I couldn't press its shortcut. " + opened;
                 for (int i = 0; i < 20 && discord == null; i++) { Thread.Sleep(250); discord = FindDiscord(); }
-                if (discord == null) return "Opened Discord, but its window didn't show up in time. Ask again in a sec.";
+                if (discord == null) return Companion.T("Открыл Discord, но его окно не появилось. Попробуй ещё раз.", "Opened Discord, but its window didn't show up in time. Ask again in a sec.");
             }
             IntPtr before = Native.GetForegroundWindow();
             if (!Steer(discord, "switch_to")) return "Couldn't bring Discord to the front to press its shortcut.";

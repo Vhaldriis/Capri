@@ -647,7 +647,7 @@ namespace CapriDesktop
             switch (name)
             {
                 case "left_click": case "right_click": case "middle_click": case "double_click": case "triple_click":
-                    if (!Modifiers(args.Text, out held)) return "There's no key called " + args.Text + ".";
+                    if (!Modifiers(args.Text, out held)) return Companion.T("Такой клавиши нет: " + args.Text + ".", "There's no key called " + args.Text + ".");
                     if (placed) Glide(at);
                     if (interrupted) return Why;
                     Thread.Sleep(60);
@@ -696,7 +696,7 @@ namespace CapriDesktop
                     Point seen = shown == null ? now : shown.FromScreen(now);
                     return "The mouse is at X=" + seen.X + ", Y=" + seen.Y + ".";
                 case "scroll":
-                    if (!Modifiers(args.Text, out held)) return "There's no key called " + args.Text + ".";
+                    if (!Modifiers(args.Text, out held)) return Companion.T("Такой клавиши нет: " + args.Text + ".", "There's no key called " + args.Text + ".");
                     string way = (args.Way ?? "down").Trim().ToLowerInvariant();
                     if (way != "up" && way != "down" && way != "left" && way != "right") return "Couldn't scroll that way. Use up, down, left or right.";
                     int notches = Math.Max(1, (int)Math.Min(int.MaxValue, Math.Round(args.Amount ?? 3)));
@@ -717,7 +717,7 @@ namespace CapriDesktop
                     Pause(400);
                     return interrupted ? Why : Companion.T("Прокрутил " + (way == "up" ? "вверх" : "вниз") + ".", "Scrolled " + way + ".");
                 case "type":
-                    if (string.IsNullOrEmpty(args.Text)) return "There's nothing to type.";
+                    if (string.IsNullOrEmpty(args.Text)) return Companion.T("Нечего печатать.", "There's nothing to type.");
                     if (!Bypass && FocusedSecret()) return "Won't type in a password box. They type passwords themselves.";
                     if (!Write(args.Text)) return "Failed to type.";
                     Pause(300);
@@ -728,11 +728,11 @@ namespace CapriDesktop
                     {
                         if (piece.Length == 0) continue;
                         string mapped = Combo(piece);
-                        if (mapped == null) return "There's no key called " + piece + ".";
+                        if (mapped == null) return Companion.T("Такой клавиши нет: " + piece + ".", "There's no key called " + piece + ".");
                         if (Barred(mapped)) return "Won't press " + mapped + ".";
                         combos.Add(mapped);
                     }
-                    if (combos.Count == 0) return "There's no key to press.";
+                    if (combos.Count == 0) return Companion.T("Нечего нажимать.", "There's no key to press.");
                     int times = Math.Max(1, (int)Math.Min(int.MaxValue, Math.Round(args.Repeat ?? 1)));
                     for (int i = 0; i < times && !interrupted; i++)
                         foreach (string combo in combos) { if (interrupted) break; if (!Keys(combo)) return "Failed to press " + combo + "."; }
@@ -740,7 +740,7 @@ namespace CapriDesktop
                     return interrupted ? Why : Companion.T("Нажал " + string.Join(" ", combos.ToArray()) + (times > 1 ? " " + times + " раз." : "."), "Pressed " + string.Join(" ", combos.ToArray()) + (times > 1 ? " " + times + " times." : "."));
                 case "hold_key":
                     string chord = Combo(args.Text);
-                    if (chord == null) return "There's no key called " + args.Text + ".";
+                    if (chord == null) return Companion.T("Такой клавиши нет: " + args.Text + ".", "There's no key called " + args.Text + ".");
                     if (Barred(chord)) return "Won't press " + chord + ".";
                     Modifiers(chord, out held);
                     bool esc = Array.IndexOf(held, (short)0x1B) >= 0;
@@ -752,7 +752,7 @@ namespace CapriDesktop
                     Pause((int)Math.Min(int.MaxValue, Math.Max(0.2, args.Duration ?? 1) * 1000));
                     return interrupted ? Why : "Waited.";
             }
-            return "There's no action called " + name + ".";
+            return Companion.T("Нет такого действия: " + name + ".", "There's no action called " + name + ".");
         }
 
         private static bool Modifiers(string text, out short[] codes)
@@ -919,19 +919,19 @@ namespace CapriDesktop
                 Pause((int)Math.Min(int.MaxValue, Math.Max(0.5, seconds) * 1000));
                 return "Waited.";
             }
-            if (sight == null || sight.Window == IntPtr.Zero || !IsWindow(sight.Window)) return "There's no app window to use. Open one first.";
+            if (sight == null || sight.Window == IntPtr.Zero || !IsWindow(sight.Window)) return Companion.T("Нет окна приложения для работы. Откройте одно.", "There's no app window to use. Open one first.");
             Target target = sight.Find(args.Target);
-            if (!string.IsNullOrEmpty(args.Target) && target == null) return "There's no number " + args.Target + " on screen.";
+            if (!string.IsNullOrEmpty(args.Target) && target == null) return Companion.T("Нет номера " + args.Target + " на экране.", "There's no number " + args.Target + " on screen.");
             if (tool == "click")
             {
-                if (target == null) return "There's no number given to click.";
+                if (target == null) return Companion.T("Нет номера для клика.", "There's no number given to click.");
                 Click(target.Middle, args.Button);
                 Pause(700);
                 return interrupted ? Why : Companion.T("Нажал " + target.Label + ".", "Clicked " + target.Label + ".");
             }
             if (tool == "type")
             {
-                if (string.IsNullOrEmpty(args.Text)) return "There's nothing to type.";
+                if (string.IsNullOrEmpty(args.Text)) return Companion.T("Нечего печатать.", "There's nothing to type.");
                 if (!Bypass && ((target != null && target.Secret) || (target == null && sight.Targets.Exists(found => found.Focused && found.Secret)) || FocusedSecret())) return "Won't type in a password box. They type passwords themselves.";
                 if (target != null)
                 {
@@ -950,10 +950,10 @@ namespace CapriDesktop
             if (tool == "press")
             {
                 string keys = Regex.Replace((args.Keys ?? "").ToLowerInvariant(), @"\s+", "");
-                if (keys.Length == 0) return "There's no key to press.";
+                if (keys.Length == 0) return Companion.T("Нечего нажимать.", "There's no key to press.");
                 if (Barred(keys)) return "Won't press " + keys + ".";
                 if (!Hands.Front(sight.Window)) return "Couldn't bring " + sight.Program + " to the front.";
-                if (!Keys(keys)) return "There's no key called " + args.Keys + ".";
+                if (!Keys(keys)) return Companion.T("Такой клавиши нет: " + args.Keys + ".", "There's no key called " + args.Keys + ".");
                 Pause(600);
                 return interrupted ? Why : Companion.T("Нажал " + keys + ".", "Pressed " + keys + ".");
             }
@@ -968,7 +968,7 @@ namespace CapriDesktop
                 Pause(500);
                 return interrupted ? Why : Companion.T("Прокрутил " + (args.Direction == "up" ? "вверх" : "вниз") + ".", "Scrolled " + (args.Direction == "up" ? "up" : "down") + ".");
             }
-            return "There's no tool called " + tool + ".";
+            return Companion.T("Нет такого инструмента: " + tool + ".", "There's no tool called " + tool + ".");
         }
 
         internal static bool Barred(string keys)
@@ -1591,7 +1591,7 @@ namespace CapriDesktop
         // Takes a fresh screenshot for Claude and points the takeover badge at the window in front.
         private bool Look()
         {
-            Show("Looking at the screen");
+            Show(Companion.T("Смотрю на экран", "Looking at the screen"));
             Picture fresh = Computer.Shoot(null);
             Show(null);
             looked = Computer.Front();
